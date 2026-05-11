@@ -1,0 +1,3973 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BTCCONF · TERMINAL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   TERMINAL PRO — Bloomberg-style trader's terminal aesthetic
+   Pure black + neon orange/green/cyan + monospace everywhere
+============================================================ */
+:root {
+  --bg: #000;
+  --surface: #060606;
+  --surface-2: #0a0a0a;
+  --surface-3: #111;
+  --surface-hover: #141414;
+
+  --border: #1a1a1a;
+  --border-2: #262626;
+  --border-3: #383838;
+
+  --text: #e0e0e0;
+  --text-2: #999;
+  --text-3: #666;
+  --text-4: #444;
+
+  --orange: #ff8c00;
+  --orange-soft: rgba(255, 140, 0, 0.10);
+  --orange-glow: rgba(255, 140, 0, 0.25);
+
+  --green: #00d97a;
+  --green-soft: rgba(0, 217, 122, 0.10);
+  --red: #ff4444;
+  --red-soft: rgba(255, 68, 68, 0.10);
+  --yellow: #ffcc00;
+  --yellow-soft: rgba(255, 204, 0, 0.10);
+  --cyan: #4dd4e0;
+  --cyan-soft: rgba(77, 212, 224, 0.10);
+  --plum: #c4b5fd;
+
+  --row-h: 34px;          /* +20% breathing room */
+  --header-h: 44px;
+  --filter-h: 36px;
+  --col-th-h: 30px;
+
+  --font: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+
+  /* Motion — strong custom curves (default ones lack punch) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);          /* strong ease-out for entrances */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);      /* on-screen movement */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);       /* iOS-feel drawer/panel */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ===== Focus rings — visible for keyboard users only ===== */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+  border-radius: 1px;
+  box-shadow: 0 0 0 4px rgba(255,140,0,0.15);
+}
+/* Inputs already have border-orange on focus — give them a softer focus-visible ring */
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline-offset: 0;
+}
+/* Visually-hidden helper for screen-reader-only labels */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+.sr-only-focusable:focus,
+.sr-only-focusable:focus-visible {
+  position: static; width: auto; height: auto; margin: 0;
+  overflow: visible; clip: auto; white-space: normal;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum", "ss01", "ss02";
+  font-variant-numeric: tabular-nums;
+  min-height: 100vh;
+}
+a { color: var(--cyan); text-decoration: none; }
+a:hover { color: var(--orange); }
+button { font: inherit; cursor: pointer; }
+input, select, textarea { font: inherit; color: var(--text); font-family: var(--font); }
+::selection { background: var(--orange); color: #000; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border-2); border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--border-3); }
+
+.upper { text-transform: uppercase; letter-spacing: 0.05em; }
+.tnum { font-variant-numeric: tabular-nums; }
+.hidden { display: none !important; }
+
+/* ============================================================
+   TOP BAR
+============================================================ */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  height: var(--header-h);
+  background: var(--bg);
+  border-bottom: 1px solid var(--orange);
+  display: flex; align-items: stretch;
+  padding: 0;
+}
+.brand-block {
+  display: flex; align-items: center;
+  padding: 0 14px;
+  border-right: 1px solid var(--border-2);
+  gap: 8px;
+  font-weight: 700; font-size: 13px;
+}
+.brand-prompt { color: var(--orange); }
+.brand-name { color: var(--text); letter-spacing: 0.04em; }
+
+.ticker-block {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 14px;
+  border-right: 1px solid var(--border-2);
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ticker-block .live {
+  color: var(--green);
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 600;
+  padding: 1px 7px;
+  border: 1px solid var(--green);
+}
+.ticker-block .live::before {
+  content: ""; width: 6px; height: 6px; background: var(--green); border-radius: 50%;
+  animation: pulse 1.2s ease infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+.ticker-block .clock {
+  color: var(--text-2);
+  border-left: 1px solid var(--border-2);
+  padding-left: 10px;
+}
+
+.search-block {
+  flex: 1;
+  display: flex; align-items: center;
+  padding: 0 14px;
+  border-right: 1px solid var(--border-2);
+  position: relative;
+  max-width: 480px;
+}
+.search-block::before {
+  content: "▶";
+  color: var(--orange);
+  font-size: 10px;
+  margin-right: 8px;
+}
+.search-block input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--text); font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 0;
+}
+.search-block input::placeholder { color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.actions-block {
+  display: flex; align-items: stretch; margin-left: auto;
+}
+.fkey-btn {
+  height: 100%; padding: 0 14px;
+  background: var(--bg); border: none;
+  border-left: 1px solid var(--border-2);
+  color: var(--text-2);
+  font: inherit; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  display: inline-flex; align-items: center; gap: 6px;
+  cursor: pointer;
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.fkey-btn:hover { background: var(--surface-2); color: var(--orange); }
+.fkey-btn:active { transform: scale(0.97); }
+.fkey-btn .fkey {
+  color: var(--orange);
+  font-size: 10px;
+  font-weight: 600;
+}
+.fkey-btn.primary {
+  background: var(--orange); color: #000; font-weight: 700;
+  border-left-color: var(--orange);
+}
+.fkey-btn.primary .fkey { color: #000; }
+.fkey-btn.primary:hover { background: #ffa733; color: #000; }
+
+/* ============================================================
+   STATS STRIP
+============================================================ */
+.stats {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.stat {
+  padding: 10px 14px;
+  border-right: 1px solid var(--border);
+}
+.stat:last-child { border-right: none; }
+.stat-label {
+  font-size: 9.5px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  display: flex; align-items: center; gap: 5px;
+}
+.stat-label::before { content: "//"; color: var(--text-4); }
+.stat-value {
+  font-size: 20px; font-weight: 600;
+  color: var(--text); margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.stat-value.up { color: var(--green); }
+.stat-value.warn { color: var(--yellow); }
+.stat-value.orange { color: var(--orange); }
+.stat-value.cyan { color: var(--cyan); }
+.stat-delta {
+  font-size: 9.5px; color: var(--text-3);
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.stat-delta.up { color: var(--green); }
+.stat-delta.down { color: var(--red); }
+
+/* ============================================================
+   TOOLBAR (filters + view toggle)
+============================================================ */
+.toolbar {
+  position: sticky; top: var(--header-h); z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 0 14px;
+  height: var(--filter-h);
+  display: flex; align-items: center; gap: 8px;
+  overflow-x: auto;
+}
+.toolbar::-webkit-scrollbar { display: none; }
+.tool-label {
+  font-size: 9.5px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  flex-shrink: 0;
+}
+.tool-label::before { content: "//"; color: var(--text-4); margin-right: 4px; }
+.tool-divider { width: 1px; height: 18px; background: var(--border-2); flex-shrink: 0; }
+
+.pill {
+  height: 24px; padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+  font: inherit; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  display: inline-flex; align-items: center; gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out), background 120ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.pill:hover { color: var(--orange); border-color: var(--orange); }
+.pill:active { transform: scale(0.97); }
+.pill.active {
+  background: var(--orange); color: #000; border-color: var(--orange);
+  font-weight: 600;
+}
+.pill-count {
+  font-size: 10px; opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.pill.active .pill-count { color: #000; }
+
+.term-select {
+  height: 24px; padding: 0 22px 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+  font: inherit; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23ff8c00' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 9px;
+  outline: none;
+}
+.term-select:hover { border-color: var(--orange); color: var(--text); }
+.term-select:focus { border-color: var(--orange); }
+
+.toggle-chip {
+  height: 24px; padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+  font: inherit; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  display: inline-flex; align-items: center; gap: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: color 120ms var(--ease-out), border-color 120ms var(--ease-out), background 120ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.toggle-chip:active { transform: scale(0.97); }
+.toggle-chip input { display: none; }
+.toggle-chip::before {
+  content: "[ ]";
+  color: var(--text-3);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.toggle-chip.on::before { content: "[X]"; color: var(--orange); }
+.toggle-chip:hover { color: var(--text); border-color: var(--orange); }
+.toggle-chip.on { color: var(--orange); border-color: var(--orange); background: var(--orange-soft); }
+
+.segmented {
+  display: inline-flex; align-items: stretch;
+  border: 1px solid var(--border-2);
+  height: 24px;
+}
+.segmented button {
+  background: var(--bg); border: none; border-right: 1px solid var(--border-2);
+  color: var(--text-2);
+  font: inherit; font-size: 11px;
+  padding: 0 12px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: color 120ms var(--ease-out), background 120ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.segmented button:last-child { border-right: none; }
+.segmented button:hover { color: var(--orange); }
+.segmented button:active { transform: scale(0.97); }
+.segmented button.active {
+  background: var(--orange); color: #000; font-weight: 600;
+}
+
+.spacer { flex: 1; }
+
+.clear-btn {
+  background: transparent; border: none;
+  color: var(--text-3);
+  font: inherit; font-size: 10.5px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.clear-btn:hover { color: var(--orange); }
+
+/* ============================================================
+   MAIN
+============================================================ */
+.main { padding: 0; }
+
+.view-head {
+  padding: 10px 14px 8px;
+  display: flex; align-items: center; gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ============================================================
+   FILTER BAR — active per-column filters + add-filter affordance
+============================================================ */
+.filter-bar {
+  position: sticky;
+  top: calc(var(--header-h) + var(--filter-h));
+  z-index: 6;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+  display: flex; align-items: center; gap: 6px;
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+.filter-bar-label {
+  font-size: 9.5px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.filter-bar-label::before { content: "//"; color: var(--text-4); margin-right: 4px; }
+.filter-add-btn {
+  background: transparent;
+  border: 1px dashed var(--border-3);
+  color: var(--text-3);
+  padding: 4px 12px;
+  font: inherit; font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), border-style 140ms var(--ease-out), background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.filter-add-btn::before { content: "+"; color: var(--orange); font-weight: 700; font-size: 12px; }
+.filter-add-btn:hover { color: var(--orange); border-color: var(--orange); border-style: solid; background: var(--orange-soft); }
+.filter-add-btn:active { transform: scale(0.97); }
+
+.filter-chip {
+  display: inline-flex; align-items: center; gap: 0;
+  background: var(--orange-soft);
+  border: 1px solid var(--orange);
+  font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  font-weight: 600;
+  height: 24px;
+  white-space: nowrap;
+  max-width: 320px;
+  cursor: pointer;
+  transition: background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.filter-chip:hover { background: rgba(255,140,0,0.18); }
+.filter-chip:active { transform: scale(0.98); }
+.filter-chip .label { color: var(--text-3); padding: 0 6px 0 8px; }
+.filter-chip .value {
+  color: var(--orange);
+  padding: 0 6px;
+  overflow: hidden; text-overflow: ellipsis;
+  max-width: 240px;
+}
+.filter-chip-remove {
+  background: transparent; border: none;
+  border-left: 1px solid var(--orange);
+  color: var(--orange);
+  cursor: pointer;
+  padding: 0 6px;
+  font-size: 12px; line-height: 1;
+  height: 100%;
+  display: inline-flex; align-items: center;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.filter-chip-remove:hover { background: var(--red); color: #000; border-left-color: var(--red); }
+
+.filter-bar-clear {
+  background: transparent; border: none;
+  color: var(--text-3);
+  cursor: pointer;
+  font: inherit; font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+  margin-left: auto;
+  padding: 4px 6px;
+  transition: color 140ms var(--ease-out);
+}
+.filter-bar-clear:hover { color: var(--red); }
+.filter-bar-empty-hint {
+  color: var(--text-4); font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-left: auto;
+}
+
+/* Add-filter dropdown menu */
+.filter-add-menu {
+  position: fixed; z-index: 60;
+  background: var(--bg);
+  border: 1px solid var(--orange);
+  box-shadow: 0 0 0 1px var(--orange) inset, 0 12px 32px rgba(0,0,0,0.6);
+  min-width: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px 0;
+  transform-origin: top left;
+  animation: filter-add-menu-in 160ms var(--ease-out);
+}
+@keyframes filter-add-menu-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.filter-add-item {
+  padding: 7px 12px;
+  font-size: 11px;
+  color: var(--text-2);
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  display: flex; align-items: center; gap: 8px;
+  transition: background 100ms var(--ease-out), color 100ms var(--ease-out);
+}
+.filter-add-item:hover { background: var(--surface-2); color: var(--orange); }
+.filter-add-item.active { color: var(--orange); }
+.filter-add-item.active::after { content: "●"; color: var(--orange); margin-left: auto; font-size: 8px; }
+.filter-add-item-head {
+  padding: 6px 12px 4px;
+  font-size: 9px; color: var(--text-4);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.view-head .label {
+  font-size: 11px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.view-head .label::before { content: "//"; color: var(--text-4); margin-right: 6px; }
+.view-head .count {
+  color: var(--orange); font-weight: 600; font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.view-head .live-tag {
+  margin-left: auto;
+  color: var(--green); font-size: 10px;
+  display: inline-flex; align-items: center; gap: 6px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.view-head .live-tag::before {
+  content: ""; width: 6px; height: 6px; background: var(--green); border-radius: 50%;
+  animation: pulse 1.2s ease infinite;
+}
+.view-head .sort-info {
+  margin-left: auto;
+  color: var(--text-3); font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+/* ============================================================
+   TABLE — div-grid (horizontal scroll + draggable + filterable)
+============================================================ */
+.table-wrap { background: var(--bg); }
+.dt-grid { width: 100%; }
+
+.dt-header {
+  position: sticky;
+  top: calc(var(--header-h) + var(--filter-h));
+  z-index: 5;
+  background: var(--surface);
+  border-bottom: 1px solid var(--orange);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.dt-header::-webkit-scrollbar { display: none; }
+.dt-body { overflow-x: auto; overflow-y: visible; }
+.dt-header-row, .dt-row { display: flex; min-width: max-content; }
+.dt-row {
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background .06s;
+}
+/* Zebra striping — clearly visible alternating shade (~25% lift on odd rows) */
+.dt-row:nth-child(odd)  { background: #141414; }            /* 100% (lifted) */
+.dt-row:nth-child(even) { background: var(--bg); }          /* 75% (true black) */
+.dt-row:hover,
+.dt-row:nth-child(odd):hover,
+.dt-row:nth-child(even):hover { background: #262626; }      /* clearly above both stripes */
+.dt-row:hover .dt-cell { color: var(--orange); }
+/* Selected row wins over zebra + hover (specificity-matched) */
+.dt-row.selected,
+.dt-row:nth-child(odd).selected,
+.dt-row:nth-child(even).selected,
+.dt-row.selected:hover,
+.dt-row:nth-child(odd).selected:hover,
+.dt-row:nth-child(even).selected:hover { background: var(--orange-soft); }
+.dt-row.selected .dt-cell { color: var(--orange); }
+
+.dt-cell {
+  flex-shrink: 0;
+  padding: 0 12px;
+  height: var(--row-h);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  color: var(--text-2);
+  position: relative;
+}
+.dt-cell.align-right { justify-content: flex-end; }
+.dt-cell.align-center { justify-content: center; padding: 0 6px; }
+
+/* Header cells */
+.dt-th {
+  background: var(--surface);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+  font-weight: 600;
+  height: var(--col-th-h);
+  user-select: none;
+  border-right: 1px solid var(--border);
+  gap: 4px;
+}
+.dt-th::before { content: "//"; color: var(--text-4); margin-right: 4px; }
+.dt-th.no-prefix::before { content: ""; margin: 0; }
+.dt-th[draggable=true] { cursor: grab; }
+.dt-th[draggable=true]:active { cursor: grabbing; }
+.dt-th.dragging { opacity: 0.4; }
+.dt-th.drag-over { box-shadow: inset 2px 0 0 var(--orange); background: var(--orange-soft); }
+.dt-resizer {
+  position: absolute;
+  top: 0; right: -3px;
+  width: 7px; height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  z-index: 2;
+  background: transparent;
+}
+.dt-resizer::after {
+  content: "";
+  position: absolute;
+  top: 25%; bottom: 25%;
+  left: 50%; width: 1px;
+  background: var(--border);
+  transition: background .1s;
+}
+.dt-resizer:hover::after,
+.dt-resizer.resizing::after { background: var(--orange); box-shadow: 0 0 4px var(--orange-glow); top: 0; bottom: 0; width: 2px; }
+body.col-resizing { cursor: col-resize !important; }
+body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
+.dt-th .th-label {
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer;
+}
+.dt-th:hover .th-label { color: var(--orange); }
+.dt-th .th-filter {
+  background: transparent; border: none;
+  color: var(--text-4);
+  cursor: pointer;
+  font: inherit; font-size: 11px;
+  padding: 0 3px;
+  line-height: 1;
+}
+.dt-th .th-filter:hover { color: var(--orange); }
+.dt-th .th-filter.active { color: var(--orange); }
+.dt-th .th-sort { color: var(--orange); font-size: 9px; }
+.dt-th.align-right { justify-content: flex-end; }
+.dt-th.align-right::before { display: none; }
+.dt-th.align-center { justify-content: center; padding: 0 6px; }
+.dt-th.align-center::before { display: none; }
+
+/* Cell content classes */
+.name-cell {
+  color: #fff;
+  font-size: 15px;             /* +20% from 12.5px */
+  font-weight: 700;            /* bold to pop */
+  letter-spacing: -0.005em;    /* tighten slightly so bold doesn't feel chunky */
+  text-transform: none;
+  line-height: 1;
+  display: flex; align-items: center; gap: 6px;
+  width: 100%;
+  overflow: hidden;
+}
+.name-cell .name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.name-cell .edited-mark { color: var(--orange); flex-shrink: 0; }
+.name-cell .custom-mark { color: var(--cyan); flex-shrink: 0; }
+.dt-row:hover .name-cell { color: var(--orange); }
+.dt-row:hover .name-cell .name-text { color: var(--orange); }
+
+.date-cell { color: var(--text); font-variant-numeric: tabular-nums; }
+.location-cell { display: flex; align-items: baseline; gap: 4px; overflow: hidden; }
+.location-cell .city { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.location-cell .country { color: var(--text-3); }
+.muted { color: var(--text-3); }
+.col-arrow-cell { color: var(--text-3); }
+.dt-row:hover .col-arrow-cell { color: var(--orange); }
+
+/* Priority indicator */
+.prio {
+  display: inline-block;
+  width: 4px; height: 12px;
+}
+.prio.high { background: var(--orange); box-shadow: 0 0 6px var(--orange-glow); }
+.prio.medium { background: var(--orange); opacity: 0.6; }
+.prio.low { background: var(--cyan); opacity: 0.5; }
+
+/* ===== Column filter popover ===== */
+.col-filter-pop {
+  position: fixed; z-index: 50;
+  background: var(--bg);
+  border: 1px solid var(--orange);
+  box-shadow: 0 0 0 1px var(--orange) inset, 0 20px 40px rgba(0,0,0,0.6);
+  min-width: 180px;
+  max-width: 280px;
+  max-height: 360px;
+  display: flex; flex-direction: column;
+  /* Origin: anchored to the column header filter button (just above) */
+  transform-origin: top left;
+  animation: col-filter-pop-in 160ms var(--ease-out);
+}
+@keyframes col-filter-pop-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.col-filter-head {
+  padding: 8px 10px;
+  font-size: 10px;
+  color: var(--orange);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+  border-bottom: 1px solid var(--orange);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.col-filter-head::before { content: "// "; }
+.col-filter-input {
+  background: var(--bg); border: none;
+  padding: 8px 10px;
+  color: var(--text);
+  font: inherit; font-family: var(--font); font-size: 11.5px;
+  outline: none;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+}
+.col-filter-input::placeholder { color: var(--text-4); }
+.col-filter-input:focus { background: var(--surface); }
+.col-filter-list {
+  overflow-y: auto;
+  max-height: 240px;
+  padding: 4px 0;
+}
+.col-filter-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--text-2);
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.col-filter-item:hover { background: var(--surface-2); color: var(--orange); }
+.col-filter-item input[type="checkbox"] {
+  appearance: none;
+  width: 12px; height: 12px;
+  border: 1px solid var(--border-3);
+  background: var(--bg);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+}
+.col-filter-item input[type="checkbox"]:checked {
+  background: var(--orange); border-color: var(--orange);
+}
+.col-filter-item input[type="checkbox"]:checked::after {
+  content: "✓"; color: #000;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 10px; font-weight: 800;
+}
+.col-filter-radio {
+  background: var(--bg); border: none; border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font: inherit; font-family: var(--font); font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  text-align: left;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.col-filter-radio:hover { background: var(--surface-2); color: var(--orange); }
+.col-filter-radio.active { color: var(--orange); background: var(--orange-soft); }
+.col-filter-radio:last-child { border-bottom: none; }
+.col-filter-clear {
+  background: var(--bg); border: none;
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font: inherit; font-family: var(--font); font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.col-filter-clear:hover { color: var(--red); background: var(--red-soft); }
+.col-filter-clear::before { content: "[X] "; }
+
+/* "Reset columns" button */
+.reset-cols-btn {
+  background: transparent; border: 1px solid var(--border-2);
+  color: var(--text-3);
+  font: inherit; font-size: 10px;
+  padding: 3px 8px;
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-left: 8px;
+}
+.reset-cols-btn:hover { color: var(--orange); border-color: var(--orange); }
+
+/* Priority indicator */
+.prio {
+  display: inline-block;
+  width: 4px; height: 12px;
+}
+.prio.high { background: var(--orange); box-shadow: 0 0 6px var(--orange-glow); }
+.prio.medium { background: var(--orange); opacity: 0.6; }
+.prio.low { background: var(--cyan); opacity: 0.5; }
+
+/* Status indicators */
+.status-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.status-tag.upcoming { color: var(--green); }
+.status-tag.upcoming::before { content: "▲"; font-size: 8px; }
+.status-tag.past { color: var(--text-4); }
+.status-tag.past::before { content: "─"; font-size: 8px; opacity: 0.6; }
+.status-tag.tbd { color: var(--yellow); }
+.status-tag.tbd::before { content: "◇"; font-size: 8px; }
+.status-tag.future { color: var(--cyan); }
+.status-tag.future::before { content: "▷"; font-size: 8px; }
+
+/* BD pill */
+.bd-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  font-weight: 500;
+}
+.bd-pill.empty { color: var(--text-4); border-color: var(--border-2); }
+.bd-pill.interested { color: var(--orange); }
+.bd-pill.tracking { color: var(--cyan); }
+.bd-pill.registered { color: var(--green); }
+.bd-pill.attending { color: #000; background: var(--green); border-color: var(--green); font-weight: 700; }
+.bd-pill.attended { color: var(--text-3); }
+.bd-pill.passed { color: var(--red); }
+
+.btc-flag, .mining-flag {
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  margin-left: 6px;
+  letter-spacing: 0.04em;
+}
+.btc-flag { color: var(--orange); }
+.mining-flag { color: var(--plum); }
+
+/* contacts mini */
+.contacts-cell { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.contacts-cell.has { color: var(--green); }
+
+/* web link */
+.web-link {
+  color: var(--cyan);
+  font-size: 11px;
+  max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis;
+  display: inline-block;
+}
+.web-link:hover { color: var(--orange); }
+
+/* Empty state */
+.empty {
+  padding: 60px 20px; text-align: center;
+}
+.empty .glyph {
+  color: var(--orange); font-size: 36px;
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+}
+.empty h3 {
+  color: var(--text); margin: 0 0 6px;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600; font-size: 13px;
+}
+.empty p { margin: 0; color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ============================================================
+   TIMELINE VIEW
+============================================================ */
+.timeline {
+  padding: 14px 0 60px;
+}
+.timeline-month {
+  border-bottom: 1px solid var(--border);
+}
+.timeline-month-header {
+  position: sticky;
+  top: calc(var(--header-h) + var(--filter-h));
+  z-index: 4;
+  background: var(--bg);
+  border-bottom: 1px solid var(--orange);
+  padding: 10px 14px;
+  display: flex; align-items: baseline; gap: 12px;
+}
+.timeline-month-header .num {
+  color: var(--orange); font-size: 10px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.timeline-month-header .name {
+  font-size: 16px; font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.timeline-month-header .meta {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.timeline-month-header .meta .count { color: var(--orange); font-weight: 600; }
+.timeline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+.event-card {
+  padding: 12px 14px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px;
+  transition: background .1s;
+}
+.event-card:hover { background: var(--surface-2); }
+.event-card.selected { background: var(--orange-soft); }
+.event-card-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.event-card-date {
+  color: var(--orange); font-size: 11px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.event-card-symbol {
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.event-card-name {
+  font-size: 12.5px; font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.event-card-loc {
+  font-size: 10.5px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.event-card-loc::before { content: "▸ "; color: var(--text-4); }
+.event-card-foot {
+  display: flex; align-items: center; gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-2);
+}
+
+/* ============================================================
+   SIDE PANEL
+============================================================ */
+.panel {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: 620px;
+  max-width: 100vw;
+  min-width: 380px;
+  background: var(--bg);
+  border-left: 2px solid var(--orange);
+  box-shadow: -20px 0 40px rgba(0,0,0,0.7);
+  transform: translateX(100%);
+  transition: transform 280ms var(--ease-drawer);
+  z-index: 60;
+  display: flex; flex-direction: column;
+  will-change: transform;
+}
+.panel.open { transform: translateX(0); }
+.panel.resizing { transition: none; user-select: none; }
+.panel-resizer {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 1;
+  background: transparent;
+}
+.panel-resizer::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px; height: 32px;
+  background: var(--border-2);
+  transition: background .12s, height .12s, box-shadow .12s;
+}
+.panel-resizer:hover::before,
+.panel-resizer.dragging::before {
+  background: var(--orange);
+  height: 80px;
+  box-shadow: 0 0 8px var(--orange-glow);
+}
+body.panel-resizing { cursor: col-resize !important; }
+body.panel-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+.panel-header {
+  flex-shrink: 0;
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--orange);
+  background: linear-gradient(180deg, rgba(255,140,0,0.04) 0%, transparent 100%), var(--bg);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.panel-title-row {
+  display: flex; align-items: center; gap: 12px;
+}
+.panel-title-row .symbol {
+  font-size: 12px; color: var(--orange); font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 5px 9px;
+  background: var(--orange-soft);
+  border: 1px solid var(--orange);
+  flex-shrink: 0;
+  align-self: center;
+}
+.panel-title-input {
+  flex: 1; min-width: 0;
+  background: transparent; border: 1px solid transparent;
+  color: var(--text); font-family: var(--font);
+  font-size: 18px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.03em;
+  line-height: 1.2;
+  padding: 4px 8px;
+  outline: none;
+}
+.panel-title-input:hover { border-color: var(--border-2); background: var(--surface-2); }
+.panel-title-input:focus { border-color: var(--orange); background: var(--surface-2); }
+.panel-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.panel-actions .btn {
+  width: 38px; height: 38px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  line-height: 1;
+  transition: color 140ms var(--ease-out), background 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), transform 140ms var(--ease-out);
+  text-decoration: none;
+}
+.panel-actions .btn:active { transform: scale(0.95); }
+.panel-actions .btn:hover {
+  color: #000;
+  background: var(--orange);
+  border-color: var(--orange);
+  box-shadow: 0 0 12px var(--orange-glow);
+}
+.panel-actions .btn-close { font-size: 20px; font-weight: 400; }
+.panel-actions .btn-link { font-size: 17px; }
+.panel-actions .btn-close:hover {
+  color: #000;
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 0 12px rgba(255,77,77,0.5);
+}
+.panel-actions .btn-mode {
+  width: auto;
+  padding: 0 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  gap: 6px;
+}
+.panel-actions .btn-mode.is-edit {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.panel-actions .btn-mode.is-edit:hover {
+  color: #000;
+  background: var(--orange);
+  border-color: var(--orange);
+  box-shadow: 0 0 12px var(--orange-glow);
+}
+.panel-actions .btn-mode.is-save {
+  border-color: var(--green);
+  color: #000;
+  background: var(--green);
+}
+.panel-actions .btn-mode.is-save:hover {
+  background: #5fff8a;
+  border-color: #5fff8a;
+  box-shadow: 0 0 12px rgba(120,255,150,0.6);
+}
+
+/* ===== Panel VIEW mode (read-only) — flattens form widgets ===== */
+.panel.viewing input,
+.panel.viewing textarea,
+.panel.viewing select {
+  pointer-events: none;
+  border-color: transparent !important;
+  background: transparent !important;
+  cursor: default !important;
+  caret-color: transparent;
+}
+.panel.viewing input:hover,
+.panel.viewing textarea:hover,
+.panel.viewing select:hover {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.panel.viewing select.kv-edit { background-image: none; padding-right: 12px; }
+.panel.viewing select.field-select { background-image: none; }
+.panel.viewing .panel-title-input { padding-left: 0; }
+/* Hide controls that only make sense while editing */
+.panel.viewing .add-row-btn,
+.panel.viewing .row-remove,
+.panel.viewing .danger-btn,
+.panel.viewing .known-toggle { display: none !important; }
+/* Empty placeholders look clean — show "—" instead of nothing */
+.panel.viewing .kv-edit:placeholder-shown,
+.panel.viewing .field-input:placeholder-shown,
+.panel.viewing .field-textarea:placeholder-shown { color: var(--text-4); }
+/* Action item rows: keep label visible but un-clickable */
+.panel.viewing .action-row { pointer-events: none; }
+/* Person rows: still readable, just non-interactive */
+.panel.viewing .person { pointer-events: none; }
+.panel.viewing .person input { color: var(--text); }
+
+.panel-meta {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+/* Force every meta chip to the same compact size — region was blowing up tall before */
+.panel-meta > * {
+  height: 18px;
+  line-height: 16px;
+  padding: 0 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.panel-meta .bd-pill,
+.panel-meta .btc-flag,
+.panel-meta .mining-flag,
+.panel-meta .status-tag,
+.panel-meta .np-pill {
+  display: inline-flex; align-items: center;
+}
+
+/* ===== Tag pill (categories, regions, etc.) ===== */
+.np-pill {
+  display: inline-flex; align-items: center;
+  font-size: 10px; font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+/* ===== Notion-style picker ===== */
+.np { position: relative; display: block; width: 100%; }
+.np-display {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font: inherit; font-family: var(--font); font-size: 11.5px;
+  padding: 7px 12px;
+  text-align: left;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  outline: none;
+  transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.np-display:hover { background: var(--surface-2); border-color: var(--border-2); }
+.np-display:focus { background: var(--surface-2); border-color: var(--orange); }
+.np-display:active { transform: scale(0.985); }
+.np-placeholder { color: var(--text-4); flex: 1; font-style: normal; }
+.np-chevron { color: var(--text-3); margin-left: auto; font-size: 9px; flex-shrink: 0; }
+.np-display:hover .np-chevron { color: var(--orange); }
+
+/* Pop-over dropdown — anchored to trigger, scales from top */
+.np-pop {
+  position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+  background: var(--bg);
+  border: 1px solid var(--orange);
+  box-shadow: 0 0 0 1px var(--orange) inset, 0 12px 32px rgba(0,0,0,0.6);
+  z-index: 30;
+  display: flex; flex-direction: column;
+  max-height: 280px;
+  min-width: 200px;
+  transform-origin: top;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform 160ms var(--ease-out), opacity 140ms var(--ease-out);
+  pointer-events: none;
+}
+.np-pop:not(.hidden) { transform: scale(1); opacity: 1; pointer-events: auto; }
+.np-pop.hidden { transform: scale(0.96); opacity: 0; pointer-events: none; }
+.np-search {
+  background: var(--bg); border: none;
+  color: var(--text); font: inherit; font-family: var(--font); font-size: 11px;
+  padding: 8px 10px;
+  outline: none;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+}
+.np-search::placeholder { color: var(--text-4); }
+.np-search:focus { background: var(--surface); }
+.np-list { overflow-y: auto; padding: 4px 0; max-height: 220px; }
+.np-opt {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.np-opt:hover, .np-opt.active { background: var(--surface-2); }
+.np-opt.selected { background: var(--orange-soft); }
+.np-check { color: var(--orange); margin-left: auto; font-size: 11px; }
+.np-create-prefix {
+  font-size: 9px; color: var(--cyan);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.np-empty {
+  padding: 12px 10px; color: var(--text-4);
+  font-size: 10px; text-align: center;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.np-clear {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  color: var(--red);
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+/* Picker inside the kv-grid — keep cell padding zero, picker owns padding */
+.kv-grid .v.editable .np-display {
+  padding: 7px 12px;
+}
+
+/* Edit-mode highlight on picker so it's clearly clickable */
+.panel.editing .np-display {
+  border-color: var(--border);
+}
+
+/* View-mode flatten — make picker look like static text */
+.panel.viewing .np-display {
+  border-color: transparent !important;
+  cursor: default !important;
+  pointer-events: none;
+  background: transparent !important;
+}
+.panel.viewing .np-chevron { display: none; }
+
+/* Picker pill in table cells (read-only) */
+.dt-cell .np-pill { font-size: 10px; }
+
+/* Picker as a "form field" — used in Details tab + New-conference modal */
+.field .np-display {
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.field .np-display:hover { background: var(--surface-2); border-color: var(--text-3); }
+.field .np-display:focus,
+.panel.editing .field .np-display:focus { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+
+.panel-tabs {
+  display: flex; align-items: stretch;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.panel-tab {
+  background: transparent; border: none;
+  color: var(--text-3);
+  padding: 10px 16px;
+  font: inherit; font-size: 10.5px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  display: inline-flex; align-items: center; gap: 5px;
+  border-right: 1px solid var(--border);
+}
+.panel-tab:hover { color: var(--text); background: var(--surface-2); }
+.panel-tab.active {
+  color: var(--orange);
+  border-bottom-color: var(--orange);
+}
+.panel-tab .num {
+  color: var(--text-4); font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.panel-tab.active .num { color: var(--orange); }
+
+.panel-body { flex: 1; overflow-y: auto; padding: 0; }
+
+/* Panel sections — terminal style: like data rows */
+.panel-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.panel-section h3 {
+  font-size: 10px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+  margin: 0 0 10px;
+  display: flex; align-items: center; gap: 6px;
+}
+.panel-section h3::before { content: "//"; color: var(--text-4); }
+.panel-section h3 .badge {
+  margin-left: auto;
+  color: var(--orange); font-weight: 600;
+}
+
+/* Key:Value rows in overview */
+.kv-grid {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  font-size: 11.5px;
+  border: 1px solid var(--border);
+}
+.kv-grid > div {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.kv-grid > div:nth-last-child(-n+2) { border-bottom: none; }
+.kv-grid .k {
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.kv-grid .v { color: var(--text); }
+.kv-grid .v.cyan { color: var(--cyan); }
+.kv-grid .v.muted { color: var(--text-3); }
+.kv-grid .v.editable { padding: 0; }
+.kv-edit {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font);
+  font-size: 11.5px;
+  padding: 7px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  outline: none;
+  cursor: text;
+}
+.kv-edit:hover { background: var(--surface-2); border-color: var(--border-2); }
+.kv-edit:focus { background: var(--surface-2); border-color: var(--orange); cursor: text; }
+.kv-edit.muted { color: var(--text-3); }
+.kv-edit::placeholder { color: var(--text-4); }
+select.kv-edit {
+  appearance: none;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
+                    linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 24px;
+}
+select.kv-edit:hover { background-color: var(--surface-2); }
+
+/* Notes block */
+.notes-block {
+  padding: 10px 12px;
+  background: var(--surface);
+  border-left: 2px solid var(--orange);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+.notes-block::before {
+  content: "// NOTES";
+  display: block;
+  font-size: 9.5px;
+  color: var(--orange);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+/* Form fields */
+.field { margin-bottom: 10px; }
+.field-label {
+  display: block;
+  font-size: 9.5px;
+  color: var(--text-3);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.field-label::before { content: "//"; color: var(--text-4); margin-right: 5px; }
+.field-input,
+.field-textarea,
+.field-select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+.field-input:focus,
+.field-textarea:focus,
+.field-select:focus {
+  border-color: var(--orange);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--orange);
+}
+.field-input::placeholder, .field-textarea::placeholder {
+  color: var(--text-4);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.field-input { text-transform: uppercase; letter-spacing: 0.02em; }
+.field-textarea { resize: vertical; min-height: 60px; line-height: 1.5; text-transform: none; }
+.field-select {
+  appearance: none;
+  cursor: pointer;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23ff8c00' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 10px;
+  padding-right: 28px;
+}
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+.inline-link {
+  font-size: 11px; color: var(--cyan);
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 4px;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.inline-link:hover { color: var(--orange); }
+.inline-link::after { content: "↗"; font-size: 10px; }
+
+/* People list */
+.people-list { display: flex; flex-direction: column; gap: 4px; }
+.person {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto auto;
+  gap: 4px;
+  align-items: center;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+}
+.person:focus-within { border-color: var(--orange); }
+.person input {
+  background: transparent; border: none;
+  color: var(--text); font-family: var(--font);
+  padding: 4px 6px;
+  font-size: 11.5px;
+  outline: none;
+  text-transform: uppercase; letter-spacing: 0.02em;
+}
+.person input:focus { background: var(--surface-3); }
+.person input::placeholder { color: var(--text-4); }
+
+.known-toggle {
+  background: var(--bg); border: 1px solid var(--border-2);
+  color: var(--text-3);
+  padding: 3px 8px;
+  font: inherit; font-size: 10px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  cursor: pointer;
+  font-weight: 600;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.known-toggle:active { transform: scale(0.96); }
+.known-toggle::before {
+  content: "[ ] "; letter-spacing: 0; font-weight: 700;
+}
+.known-toggle.on {
+  color: var(--green); border-color: var(--green); background: var(--green-soft);
+}
+.known-toggle.on::before { content: "[X] "; color: var(--green); }
+.known-toggle:hover { color: var(--text); }
+
+.row-remove {
+  background: transparent; border: 1px solid var(--border-2);
+  color: var(--text-3);
+  width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.row-remove:hover { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+.row-remove:active { transform: scale(0.92); }
+
+.add-row-btn {
+  align-self: flex-start;
+  background: transparent;
+  border: 1px dashed var(--border-3);
+  color: var(--text-3);
+  padding: 6px 12px;
+  font: inherit; font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.add-row-btn::before { content: "[+] "; color: var(--orange); font-weight: 700; }
+.add-row-btn:hover { color: var(--orange); border-color: var(--orange); border-style: solid; background: var(--orange-soft); }
+.add-row-btn:active { transform: scale(0.97); }
+
+/* Action items */
+.action-list { display: flex; flex-direction: column; }
+.action-item {
+  display: grid; grid-template-columns: auto 1fr auto;
+  align-items: center; gap: 8px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.action-item:last-child { border-bottom: none; }
+.action-item input[type="checkbox"] {
+  appearance: none;
+  width: 14px; height: 14px;
+  border: 1px solid var(--border-3);
+  background: var(--bg);
+  cursor: pointer;
+  position: relative;
+}
+.action-item input[type="checkbox"]:hover { border-color: var(--orange); }
+.action-item input[type="checkbox"]:checked {
+  background: var(--orange); border-color: var(--orange);
+}
+.action-item input[type="checkbox"]:checked::after {
+  content: "✓"; color: #000; position: absolute;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 11px; font-weight: 800;
+}
+.action-item input[type="text"] {
+  background: transparent; border: none;
+  color: var(--text); font-family: var(--font);
+  padding: 4px 6px; font-size: 11.5px;
+  outline: none;
+}
+.action-item input[type="text"]:focus { background: var(--surface-2); }
+.action-item.done input[type="text"] { color: var(--text-4); text-decoration: line-through; }
+.action-item .row-remove {
+  width: 22px; height: 22px;
+  border: none; opacity: 0;
+}
+.action-item:hover .row-remove { opacity: 1; }
+
+/* Danger button */
+.danger-btn {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--red);
+  color: var(--red);
+  font: inherit; font-size: 11px;
+  padding: 9px;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.danger-btn::before { content: "[X] "; }
+.danger-btn:hover { background: var(--red); color: #000; }
+.danger-btn:active { transform: scale(0.98); }
+
+/* ============================================================
+   COMMAND PALETTE (cmd+K)
+============================================================ */
+.cmdk-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(4px);
+  z-index: 70;
+  display: none;
+  align-items: flex-start; justify-content: center;
+  padding: 100px 20px 20px;
+}
+.cmdk-bg.open { display: flex; }
+.cmdk {
+  width: 100%; max-width: 600px;
+  background: var(--bg);
+  border: 1px solid var(--orange);
+  display: flex; flex-direction: column;
+  max-height: 60vh;
+  box-shadow: 0 0 0 1px var(--orange) inset, 0 30px 80px rgba(255,140,0,0.12);
+}
+.cmdk-input-wrap {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--orange);
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0;
+}
+.cmdk-input-wrap::before { content: ">"; color: var(--orange); font-weight: 700; }
+.cmdk-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--text); font-family: var(--font);
+  font-size: 13px;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.cmdk-input::placeholder { color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.cmdk-list { flex: 1; overflow-y: auto; padding: 4px; }
+.cmdk-empty {
+  padding: 32px 16px; text-align: center;
+  color: var(--text-3);
+  font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.cmdk-group-label {
+  font-size: 9.5px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  padding: 8px 10px 4px;
+  font-weight: 600;
+}
+.cmdk-group-label::before { content: "//"; color: var(--text-4); margin-right: 5px; }
+.cmdk-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 11.5px;
+  border-left: 2px solid transparent;
+}
+.cmdk-item:hover, .cmdk-item.active {
+  background: var(--surface-2);
+  color: var(--orange);
+  border-left-color: var(--orange);
+}
+.cmdk-item .glyph {
+  color: var(--text-3); font-size: 10px;
+  width: 14px;
+}
+.cmdk-item.active .glyph, .cmdk-item:hover .glyph { color: var(--orange); }
+.cmdk-item .name {
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: 0.02em;
+}
+.cmdk-item .meta {
+  font-size: 10px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.cmdk-footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  display: flex; gap: 14px;
+  font-size: 9.5px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+.kbd {
+  background: var(--surface-3); border: 1px solid var(--border-2);
+  color: var(--text-2);
+  padding: 1px 5px;
+  font-size: 10px;
+  font-family: var(--font);
+  font-weight: 600;
+}
+
+/* ============================================================
+   MODAL
+============================================================ */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.8);
+  backdrop-filter: blur(3px);
+  z-index: 70;
+  display: none;
+  align-items: flex-start; justify-content: center;
+  padding: 80px 20px 20px;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-out);
+}
+.modal-bg.open { display: flex; opacity: 1; }
+.modal {
+  width: 100%; max-width: 560px;
+  background: var(--bg);
+  border: 1px solid var(--orange);
+  max-height: calc(100vh - 120px);
+  display: flex; flex-direction: column;
+  box-shadow: 0 0 0 1px var(--orange) inset, 0 30px 80px rgba(255,140,0,0.12);
+  /* Modals are centered, not anchored to a trigger — keep origin center */
+  transform-origin: center;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform 220ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.modal-bg.open .modal { transform: scale(1); opacity: 1; }
+.modal-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--orange);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.modal-header h2 {
+  margin: 0;
+  font-size: 12px; font-weight: 700;
+  color: var(--orange);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+.modal-header h2::before { content: "// "; }
+.modal-close {
+  background: transparent; border: 1px solid var(--border-2);
+  color: var(--text-3);
+  width: 26px; height: 26px;
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+.modal-close:hover { color: var(--orange); border-color: var(--orange); }
+.modal-close:active { transform: scale(0.92); }
+.modal-body { padding: 14px 16px; flex: 1; overflow-y: auto; }
+.modal-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  display: flex; gap: 8px; justify-content: flex-end;
+  flex-shrink: 0;
+}
+.modal-footer .fkey-btn {
+  height: 32px;
+  border: 1px solid var(--border-2);
+  border-left: 1px solid var(--border-2);
+}
+.modal-footer .fkey-btn:hover { border-color: var(--orange); }
+.modal-footer .fkey-btn.primary { border-color: var(--orange); }
+
+/* ============================================================
+   TOAST
+============================================================ */
+.toast {
+  position: fixed; bottom: 20px; left: 50%;
+  /* translateY uses % so it moves by its own height, regardless of content */
+  transform: translateX(-50%) translateY(120%);
+  background: var(--bg);
+  color: var(--green);
+  border: 1px solid var(--green);
+  padding: 8px 14px;
+  font-size: 11px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+  opacity: 0;
+  /* Default = exit (fast snap). Enter overrides with longer duration below. */
+  transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out);
+  z-index: 80;
+  pointer-events: none;
+  box-shadow: 0 0 20px rgba(0, 217, 122, 0.15);
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  transition: opacity 200ms var(--ease-out), transform 280ms var(--ease-out);
+}
+.toast::before { content: "✓"; color: var(--green); font-weight: 700; }
+
+/* ============================================================
+   Mobile
+============================================================ */
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .panel { width: 100vw !important; min-width: 0; }
+  .panel-resizer { display: none; }
+  .timeline-grid { grid-template-columns: 1fr; }
+  .ticker-block { display: none; }
+}
+
+/* ===== Touch-device adaptations ===== */
+@media (pointer: coarse) {
+  /* Bump small touch targets to ≥44px while preserving compact desktop UI */
+  .pill, .toggle-chip, .term-select, .segmented button { height: 36px; padding-left: 14px; padding-right: 14px; }
+  .row-remove { width: 36px; height: 36px; font-size: 16px; }
+  .modal-close { width: 36px; height: 36px; }
+  .clear-btn { padding: 10px 12px; min-height: 36px; }
+  .panel-tab { padding: 14px 16px; }
+  /* Disable column reorder/resize handles on touch — accidental drag on scroll */
+  .dt-resizer { display: none; }
+  .dt-th[draggable="true"] { cursor: pointer; }
+}
+/* Suppress sticky hover on touch devices: only apply hover effects with a real mouse */
+@media (hover: none) {
+  .pill:hover, .toggle-chip:hover, .segmented button:hover,
+  .fkey-btn:hover, .clear-btn:hover, .dt-row:hover,
+  .panel-tab:hover, .add-row-btn:hover { color: inherit; background: inherit; border-color: inherit; }
+  .dt-row:hover .dt-cell { color: var(--text-2); }
+}
+</style>
+</head>
+<body>
+
+<a href="#main" class="sr-only sr-only-focusable">Skip to results</a>
+<h1 class="sr-only">Bitcoin Conferences Tracker</h1>
+
+<!-- ================== TOP BAR ================== -->
+<header class="topbar">
+  <div class="brand-block">
+    <span class="brand-prompt" aria-hidden="true">BTCCONF&gt;</span>
+    <span class="brand-name">TERMINAL</span>
+  </div>
+  <div class="ticker-block" aria-hidden="true">
+    <span>BITCOIN CONFERENCES INDEX · 2026</span>
+    <span class="live">LIVE</span>
+    <span class="clock" id="clock">00:00:00 UTC</span>
+  </div>
+  <div class="search-block">
+    <label for="search" class="sr-only">Search conferences by name, city, symbol, or contact</label>
+    <input id="search" type="search" placeholder="QUERY [NAME / CITY / SYMBOL / CONTACT]…" autocomplete="off" aria-controls="dt-body" />
+  </div>
+  <div class="actions-block">
+    <button class="fkey-btn" id="btn-cmdk" title="Command palette">
+      <span class="fkey">[F1]</span> CMD
+    </button>
+    <button class="fkey-btn" id="btn-import">
+      <span class="fkey">[I]</span> IMPORT
+    </button>
+    <button class="fkey-btn" id="btn-export">
+      <span class="fkey">[E]</span> EXPORT
+    </button>
+    <button class="fkey-btn primary" id="btn-add">
+      <span class="fkey">[N]</span> NEW
+    </button>
+  </div>
+</header>
+
+<!-- ================== STATS ================== -->
+<section class="stats" id="stats"></section>
+
+<!-- ================== TOOLBAR ================== -->
+<section class="toolbar">
+  <span class="tool-label">FILTER</span>
+  <div id="status-pills" style="display:flex; gap:6px;"></div>
+  <span class="tool-divider"></span>
+  <select class="term-select" id="filter-region"><option value="">REGION · ALL</option></select>
+  <select class="term-select" id="filter-country"><option value="">COUNTRY · ALL</option></select>
+  <select class="term-select" id="filter-type"><option value="">TYPE · ALL</option></select>
+  <select class="term-select" id="filter-bd">
+    <option value="">BD · ALL</option>
+    <option value="any">ANY TRACKED</option>
+    <option value="interested">INTERESTED</option>
+    <option value="tracking">TRACKING</option>
+    <option value="registered">REGISTERED</option>
+    <option value="attending">ATTENDING</option>
+    <option value="attended">ATTENDED</option>
+    <option value="passed">PASSED</option>
+  </select>
+  <span class="tool-divider"></span>
+  <label class="toggle-chip" id="toggle-priority"><input type="checkbox"/> PRIORITY</label>
+  <span class="spacer"></span>
+  <div class="segmented" id="view-toggle" role="tablist" aria-label="View mode">
+    <button data-view="table" class="active" role="tab" aria-selected="true">[1] TABLE</button>
+    <button data-view="timeline" role="tab" aria-selected="false">[2] TIMELINE</button>
+  </div>
+  <button class="clear-btn" id="btn-clear">[ESC] RESET</button>
+  <button class="clear-btn" id="btn-reset-cols" title="Reset column order & column filters">[R] COLS</button>
+</section>
+
+<!-- ================== ACTIVE FILTERS ================== -->
+<section class="filter-bar" id="filter-bar" aria-label="Active column filters"></section>
+
+<!-- ================== MAIN ================== -->
+<main class="main" id="main" tabindex="-1">
+  <h2 class="sr-only">Conferences</h2>
+  <div class="view-head">
+    <span class="label" id="result-label">RESULTS</span>
+    <span class="count" id="result-count" aria-live="polite">[0 / 0]</span>
+    <span class="sort-info" id="sort-info">SORT BY DATE ↑</span>
+  </div>
+
+  <div id="view-table" class="table-wrap">
+    <div class="dt-grid" role="table" aria-label="Bitcoin conferences">
+      <div class="dt-header" id="dt-header" role="rowgroup">
+        <div class="dt-header-row" id="dt-header-row" role="row"></div>
+      </div>
+      <div class="dt-body" id="dt-body" role="rowgroup"></div>
+    </div>
+    <div class="empty hidden" id="empty">
+      <div class="glyph">[ NULL ]</div>
+      <h3>NO RESULTS</h3>
+      <p>Try clearing filters, modify your query, or add a new event</p>
+      <button class="fkey-btn primary" style="margin-top: 14px;" onclick="openAddModal()"><span class="fkey">[N]</span> NEW EVENT</button>
+    </div>
+  </div>
+
+  <div id="view-timeline" class="hidden">
+    <div class="timeline" id="timeline"></div>
+  </div>
+</main>
+
+<!-- ================== SIDE PANEL ================== -->
+<aside class="panel" id="panel" role="complementary" aria-label="Conference details" aria-hidden="true">
+  <div class="panel-resizer" id="panel-resizer" role="separator" aria-orientation="vertical" aria-label="Resize side panel — drag horizontally, double-click to reset" title="Drag to resize"></div>
+  <div class="panel-header">
+    <div class="panel-title-row">
+      <span class="symbol" id="p-symbol" aria-label="Conference symbol">—</span>
+      <label for="p-title-input" class="sr-only">Conference name</label>
+      <input class="panel-title-input" id="p-title-input" placeholder="CONFERENCE NAME" autocomplete="off" />
+      <div class="panel-actions">
+        <button class="btn btn-mode is-edit" id="p-edit-toggle" title="Toggle edit mode (E)">EDIT</button>
+        <a id="p-website-link" class="btn btn-link hidden" target="_blank" rel="noopener noreferrer" title="Open website" aria-label="Open conference website in new tab"><span aria-hidden="true">↗</span></a>
+        <button class="btn btn-close" id="p-close" title="Close (Esc)" aria-label="Close conference panel"><span aria-hidden="true">×</span></button>
+      </div>
+    </div>
+    <div class="panel-meta" id="p-meta"></div>
+  </div>
+
+  <nav class="panel-tabs" id="p-tabs" role="tablist" aria-label="Conference sections">
+    <button class="panel-tab active" data-tab="overview" role="tab" aria-selected="true">OVERVIEW</button>
+    <button class="panel-tab" data-tab="people" role="tab" aria-selected="false">PEOPLE <span class="num" id="p-tab-people-num">[0]</span></button>
+    <button class="panel-tab" data-tab="details" role="tab" aria-selected="false">DETAILS</button>
+  </nav>
+
+  <div class="panel-body" id="p-body"></div>
+</aside>
+
+<!-- ================== MODAL (NEW CONFERENCE) ================== -->
+<div class="modal-bg" id="modal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>NEW CONFERENCE</h2>
+      <button class="modal-close" id="modal-cancel" aria-label="Close dialog"><span aria-hidden="true">×</span></button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="fkey-btn" id="modal-cancel-2"><span class="fkey">[ESC]</span> CANCEL</button>
+      <button class="fkey-btn primary" id="modal-save"><span class="fkey">[↵]</span> ADD</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================== COMMAND PALETTE ================== -->
+<div class="cmdk-bg" id="cmdk" role="dialog" aria-modal="true">
+  <div class="cmdk">
+    <div class="cmdk-input-wrap">
+      <input class="cmdk-input" id="cmdk-input" placeholder="JUMP TO CONFERENCE / RUN COMMAND…" />
+      <span class="kbd">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdk-list"></div>
+    <div class="cmdk-footer">
+      <span><span class="kbd">↵</span> OPEN</span>
+      <span><span class="kbd">↑</span><span class="kbd">↓</span> NAVIGATE</span>
+      <span><span class="kbd">ESC</span> CLOSE</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><span id="toast-msg">SAVED</span></div>
+
+<input type="file" id="import-file" accept=".csv" class="hidden" />
+
+<!-- ================== SEED CSV (114 events) ================== -->
+<script type="text/csv" id="seed-data">
+Conference Name,Start Date,End Date,Month,Quarter,City,Country,Region,Type,Bitcoin-Only,Mining Focus,Website,Status,Notes / Key Details,Verified
+Bitcoin 2026,April 27,April 29,April,Q2,Las Vegas (NV),USA,North America,Conference,Yes,No,https://2026.b.tc/,Past,"World's largest Bitcoin conference; flagship BTC Inc; Venetian Convention Center",Yes - official site
+Bitcoin For Corporations (BFC) - Bitcoin 2026 Symposium,April 27,April 27,April,Q2,Las Vegas (NV),USA,North America,Symposium,Yes,No,https://bitcoinforcorporations.com/,Past,"Co-located with Bitcoin 2026; corporate Bitcoin treasury focus",Yes - official site
+BitBlockBoom! 2026,April 9,April 12,April,Q2,Fort Worth (TX),USA,North America,Conference,Yes,No,https://bitblockboom.com/,Past,"Bitcoin-only Texas conference; 9th year; Stockyard Station",Yes - official site
+Swiss Bitcoin Conference 2026 (SBC26),April 23,April 26,April,Q2,Kreuzlingen,Switzerland,Europe,Conference,Yes,No,https://swissbitcoinconference.com/,Past,"4th edition; Bodensee; 5th edition (SBC27) announced Apr 22-25 2027",Yes - official site
+bitcoin++ Vegas 2026,April 23,April 24,April,Q2,Hoover Dam (NV),USA,North America,Conference,Yes,No,https://btcplusplus.dev/conf/vegas,Past,"Developer conference; villain edition; near Las Vegas",Yes - btcplusplus.dev
+Bitcoin For Corporations (BFC) - Strategy World,February 24,February 24,February,Q1,Las Vegas (NV),USA,North America,Symposium,Yes,No,https://bitcoinforcorporations.com/,Past,"Wynn Las Vegas; corporate Bitcoin treasury",Yes - multiple sources
+Nashville Energy & Mining Summit 2026,January 22,January 23,January,Q1,Nashville (TN),USA,North America,Summit,Yes,Yes,https://bitcoinpark.com/mining,Past,"Bitcoin Park flagship mining event",Yes - Braiins list
+Plan B Forum El Salvador 2026,January 30,January 31,January,Q1,El Salvador,El Salvador,Latin America,Forum,Yes,No,https://planb.lugano.ch/planb-forum/,Past,"Plan B Network El Salvador edition",Yes - multiple sources
+Adopting Bitcoin Cape Town 2026,January 30,January 31,January,Q1,Cape Town,South Africa,Africa,Conference,Yes,No,https://adoptingbitcoin.org,Past,"Lightning Network & Bitcoin adoption; Btrust-supported",Yes - official site
+Max & Stacy Golf Invitational 2026,January 8,January 10,January,Q1,El Salvador,El Salvador,Latin America,Networking,Yes,No,https://bitcoingolfinvitational.com,Past,"Bitcoin networking golf event",Yes - Braiins list
+Bitcoin Medellín Conference 2026,January 16,January 17,January,Q1,Medellín,Colombia,Latin America,Conference,Yes,No,https://btcmedellin.com,Past,"2nd edition; Plaza Mayor; speakers: Jeff Booth, Oliver Velez, Mike Peterson",Yes - Bitcoin Magazine
+Wall Street Bets Live 2026,January 28,January 30,January,Q1,Miami (FL),USA,North America,Conference,No,No,https://wsblive.com,Past,"Finance + Bitcoin; Miami",Yes - Braiins list
+Bitcoin Investor Week 2026,February 9,February 13,February,Q1,New York City (NY),USA,North America,Conference,No,No,https://www.bitcoininvestorweek.com,Past,"Institutional Bitcoin investment; NYC",Yes - Braiins list
+ERCOT Summit 2026,February 10,February 12,February,Q1,Austin (TX),USA,North America,Summit,No,Yes,https://infocastinc.com/event/ercot-market,Past,"Texas power grid + Bitcoin mining energy infrastructure",Yes - Braiins list
+DTECH Grid 2026,February 2,February 5,February,Q1,San Diego (CA),USA,North America,Expo,No,Yes,https://www.distributech.com,Past,"Power grid + distributed energy + Bitcoin mining infrastructure",Yes - Braiins list
+NAPE Summit 2026,February 18,February 20,February,Q1,Houston (TX),USA,North America,Summit,No,Yes,https://napeexpo.com/summit,Past,"Oil & gas + energy sector; Bitcoin Mining Hub track",Yes - Braiins list
+Heatpunk Summit 2026,February 27,February 28,February,Q1,Denver (CO),USA,North America,Summit,Yes,Yes,https://denver.space/heatpunk_summit,Past,"Bitcoin mining heat reuse focus",Yes - Braiins list
+bitcoin++ Florianopolis 2026,February 26,February 28,February,Q1,Florianopolis,Brazil,Latin America,Conference,Yes,No,https://btcplusplus.dev/conf/floripa26,Past,"Developer conference; exploits edition",Yes - btcplusplus.dev
+Bitcoin For Corporations (BFC) - Strategy World 2026,February 24,February 24,February,Q1,Las Vegas (NV),USA,North America,Symposium,Yes,No,https://bitcoinforcorporations.com/,Past,"Wynn Las Vegas",Yes - official site
+Mining Ski Summit 2026,March,,March,Q1,Teton Village (WY),USA,North America,Summit,Yes,Yes,https://apres.tech/v40-bitcoin-ski-summit-2025,Past,"Exclusive Bitcoin mining networking ski summit",Yes - Braiins list
+Digital Asset Summit NYC 2026,March 24,March 26,March,Q1,New York City (NY),USA,North America,Summit,No,No,https://blockworks.co/event/digital-asset-summit,Past,"Blockworks; institutional Bitcoin + digital assets",Yes - Braiins list
+CheatCode 2026,March 26,March 29,March,Q1,Bedford,England,Europe,Conference,Yes,No,https://www.cheatcode.co.uk,Past,"UK Bitcoin conference",Yes - Braiins list
+Blockchain Forum Moscow 2026,April 14,April 15,April,Q2,Moscow,Russia,CIS/Eastern Europe,Forum,No,No,https://blockchain.forum/en,Past,"Largest blockchain event in CIS region",Yes - Braiins list
+Paris Blockchain Week 2026,April 15,April 16,April,Q2,Paris,France,Europe,Conference,No,No,https://www.parisblockchainweek.com,Past,"European blockchain flagship; Bitcoin track",Yes - Braiins list
+LABITCONF B2B CDMX Edition 2026,May 8,May 10,May,Q2,Mexico City,Mexico,Latin America,Conference,No,No,https://labitconf.com,Upcoming,"B2B Bitcoin/blockchain adoption; Poliforum Siqueiros CDMX; note: extends to May 10",Yes - official site + btceventsmap
+MadBitcoin Summit 2026,May 9,May 12,May,Q2,Madrid,Spain,Europe,Summit,Yes,No,https://madbitcoinsummit.com,Upcoming,"1st major Bitcoin summit in Spain; 1500+ attendees; Círculo de Bellas Artes; Bitcoin treasuries + institutional + energy focus",Yes - official site + btceventsmap
+Texas Energy & Mining Summit (TEMS) 2026,May 20,May 21,May,Q2,Austin (TX),USA,North America,Summit,Yes,Yes,,Upcoming,"Texas energy + Bitcoin mining; how TX became the lab for tech + finance + mining",Yes - bitcoinonly.events + btceventsmap
+Timechain Summit 2026,May 15,May 16,May,Q2,Denver (CO),USA,North America,Summit,Yes,Yes,,Upcoming,"First event dedicated to Bitcoin's base layer and real-world projects; The Space Denver",Yes - bitcoinonly.events
+Free Madeira Energy Summit 2026,May 14,May 14,May,Q2,Lisbon,Portugal,Europe,Summit,Yes,Yes,https://energysummit.freemadeira.org,Upcoming,"Bitcoin + energy + freedom; Lisbon Portugal",Yes - Braiins list + bitcoinonly.events
+Bitcoin Bush Bash Byron Bay 2026,May 15,May 17,May,Q2,Byron Bay (NSW),Australia,Oceania,Retreat,Yes,No,https://bitcoinbushbash.info/byron-bay/,Upcoming,"Bitcoin community bash; Byron Bay NSW Australia",Yes - proofofconference + bitcoinonly.events
+Bitcoin Economic Forum 2026,May 15,May 17,May,Q2,Bretagne,France,Europe,Forum,Yes,No,https://www.breizhbitcoin.com/bitcoin-economic-forum/,Upcoming,"Bitcoin economics; Bretagne France",Yes - proofofconference
+Bitcoin is for Everyone 2026,May 22,May 23,May,Q2,Portland (OR),USA,North America,Conference,Yes,No,https://bitcoinisforeveryone.com,Upcoming,"Pacific Northwest's largest Bitcoin event; 3rd year",Yes - proofofconference + btceventsmap + bitcoinonly.events
+Bitcoin Ireland Conference 2026,May 22,May 25,May,Q2,Dublin,Ireland,Europe,Conference,Yes,No,https://bitcoinireland.eu,Upcoming,"3-day Bitcoin event; Lightning demos; 10% off",Yes - proofofconference + btceventsmap + bitcoinonly.events
+Bitcare Forum 2026,May 23,May 23,May,Q2,Brescia,Italy,Europe,Forum,Yes,No,https://bitcareforum.it,Upcoming,"Italian Bitcoin forum",Yes - proofofconference + btceventsmap
+bitcoin++ Vienna 2026,May 27,May 28,May,Q2,Vienna,Austria,Europe,Conference,Yes,No,https://btcplusplus.dev/conf/vienna,Upcoming,"Developer conference; economics edition",Yes - btcplusplus.dev
+Bitcoin Treasuries Unconference UK 2026,May 29,May 29,May,Q2,Bristol,England,Europe,Unconference,Yes,No,https://www.smarterwebcompany.co.uk/bitcoin-treasuries-unconference-uk/,Upcoming,"Corporate Bitcoin treasury focus; Bristol UK",Yes - proofofconference
+Barcelona Cyphers Conference 2026,May 29,May 30,May,Q2,Barcelona,Spain,Europe,Conference,Yes,No,https://www.bcc8333.xyz/,Upcoming,"Cypherpunk + Bitcoin builders; La Salle Campus Barcelona; workshops + community",Yes - official site + btceventsmap + proofofconference
+Bitcoin Burgenland 2026,May 8,May 8,May,Q2,Neufeld an der Leitha,Austria,Europe,Conference,Yes,No,https://www.rettedeingeld.at/bitcoin-burgenland-2025/,Upcoming,"5th edition; Bitcoin in Austrian Burgenland region",Yes - proofofconference + bitcoinonly.events
+Pizza Day Prague 2026,May 22,May 23,May,Q2,Prague,Czech Republic,Europe,Conference,Yes,No,,Upcoming,"International Bitcoin conference around Bitcoin Pizza Day (May 22)",Yes - bitcoinonly.events
+Oslo Freedom Forum 2026,June 1,June 3,June,Q2,Oslo,Norway,Europe,Forum,Yes,No,https://oslofreedomforum.com/,Upcoming,"Human rights + freedom focus; Bitcoin-friendly",Yes - braiins list + proofofconference + btceventsmap
+Bitcoin FilmFest 2026,June 4,June 7,June,Q2,Warsaw,Poland,Europe,Festival,Yes,No,https://bitcoinfilmfest.com,Upcoming,"World's first Bitcoin film festival; Warsaw",Yes - proofofconference + btceventsmap
+Bitcoin Corporate Day by Bitwise 2026,June 10,June 10,June,Q2,Prague,Czech Republic,Europe,Conference,Yes,No,,Upcoming,"Institutional/corporate Bitcoin day; co-located before BTC Prague",Yes - proofofconference
+Freedom Tech Summit 2026,June 10,June 10,June,Q2,Prague,Czech Republic,Europe,Summit,Yes,No,,Upcoming,"Freedom tech + Bitcoin; co-located before BTC Prague",Yes - proofofconference
+BTC Prague 2026,June 11,June 13,June,Q2,Prague,Czech Republic,Europe,Conference,Yes,No,https://btcprague.com,Upcoming,"Biggest Bitcoin event in Europe; 8500+ attendees; 250+ speakers incl. Michael Saylor; 10% off code BITBO",Yes - official site + btceventsmap + proofofconference
+bitcoin++ Nairobi 2026,June 17,June 20,June,Q2,Nairobi,Kenya,Africa,Conference,Yes,No,https://btcplusplus.dev/conf/nairobi,Upcoming,"Developer conference; open source edition",Yes - btcplusplus.dev + proofofconference
+Camp Nakamoto 2026,June 18,June 21,June,Q2,Mirror Lake (NH),USA,North America,Retreat,Yes,No,,Upcoming,"Bitcoin retreat in nature; New Hampshire",Yes - proofofconference
+Bitcoin Rodeo 2026,June 25,June 26,June,Q2,Calgary (AB),Canada,North America,Conference,Yes,No,https://bitcoinrodeo.com,Upcoming,"Bitcoin-only; Calgary Alberta; Bull Bitcoin sponsored",Yes - official site + btceventsmap + proofofconference
+The Bitcoin Paradigm 2026 (Le Paradigme Bitcoin),June 26,June 27,June,Q2,Neuchâtel,Switzerland,Europe,Conference,Yes,No,,Upcoming,"Bitcoin + economics; Switzerland; French-language audience",Yes - btceventsmap + proofofconference
+Bitcoin Policy Summit 2026,September 22,September 22,September,Q3,Washington DC,USA,North America,Summit,Yes,No,https://www.btcpolicy.org/bitcoin-policy-summit,Upcoming,"Bitcoin Policy Institute 3rd annual; policymakers + regulators + Congress; confirmed Sep 22",Yes - official site (btcpolicy.org)
+Mallorca Blockchain Days VIII 2026,July 9,July 12,July,Q3,Palma de Mallorca,Spain,Europe,Conference,No,No,https://mallorcablockchaindays.com,Upcoming,"8th edition; Mallorca Spain; broader blockchain but Bitcoin-friendly",Yes - btceventsmap + proofofconference
+Mining Disrupt Miami 2026,July 21,July 23,July,Q3,Miami (FL),USA,North America,Conference,Yes,Yes,https://miningdisrupt.com,Upcoming,"World's largest Bitcoin mining expo; Miami Airport Convention Center; since 2019",Yes - official site + btceventsmap + proofofconference + bitcoinonly.events
+bitcoin++ Toronto 2026,July 22,July 24,July,Q3,Toronto,Canada,North America,Conference,Yes,No,https://btcplusplus.dev/conf/toronto,Upcoming,"Developer conference; consensus edition",Yes - btcplusplus.dev + btceventsmap + proofofconference
+Mining Roundtable Miami 2026,July 22,July 22,July,Q3,Miami (FL),USA,North America,Roundtable,Yes,Yes,,Upcoming,"Private Bitcoin mining industry roundtable; alongside Mining Disrupt",Yes - Braiins list
+Canadian Bitcoin Consortium 2026,July 6,July 10,July,Q3,Calgary (AB),Canada,North America,Forum,Yes,No,,Upcoming,"Exclusive Bitcoin industry consortium; Calgary",Yes - Braiins list
+Lake Satoshi Retreat 2026,July 31,August 2,July,Q3,Michigan,USA,North America,Retreat,Yes,No,,Upcoming,"Bitcoin community nature retreat; Michigan",Yes - proofofconference
+Bitcoin Bush Bash Palm Cove 2026,July 24,July 26,July,Q3,Palm Cove,Australia,Oceania,Retreat,Yes,No,https://bitcoinbushbash.info,Upcoming,"Queensland Australia",Yes - proofofconference
+Acelerando Bitcoin 2026,August 12,August 13,August,Q3,Asunción,Paraguay,Latin America,Conference,Yes,No,,Upcoming,"Bitcoin adoption conference in Paraguay",Yes - btceventsmap + proofofconference
+Bitcoin Beyond 66 2026,August 14,August 14,August,Q3,Bodø,Norway,Europe,Conference,Yes,No,https://bitcoinbeyond66.com,Upcoming,"Above the Arctic Circle; Norway",Yes - proofofconference
+Bitcoin Vibecamp 2026,August 17,August 22,August,Q3,Roatán,Honduras,Latin America,Retreat,Yes,No,,Upcoming,"Bitcoin community camp/retreat; Roatán island Honduras",Yes - proofofconference
+Bitcoin Infinity Day 2026,August 21,August 21,August,Q3,Roatán,Honduras,Latin America,Event,Yes,No,,Upcoming,"Annual Bitcoin Infinity Day celebration; Roatán Honduras",Yes - proofofconference
+Bitcoin Asia 2026,August 27,August 28,August,Q3,Hong Kong,China (HK),Asia,Conference,Yes,No,https://asia.b.tc,Upcoming,"BTC Inc flagship Asia event; also hosts BFC Symposium",Yes - official site + btceventsmap
+Bitcoin For Corporations (BFC) - Bitcoin Hong Kong Symposium,August 27,August 27,August,Q3,Hong Kong,China (HK),Asia,Symposium,Yes,No,https://bitcoinforcorporations.com/,Upcoming,"Co-located with Bitcoin Asia",Yes - official site
+BTC in DC 2026,September 1,September 2,September,Q3,Washington DC,USA,North America,Conference,Yes,No,https://twitter.com/btcindc_,Upcoming,"Community Bitcoin conference in DC; @btcindc_ on X; note: separate from Bitcoin Policy Summit Sep 22",Partial - btceventsmap only
+Copa Bitcoin 2026,September 18,September 20,September,Q3,Huanchaco,Peru,Latin America,Festival,Yes,No,https://motivperu.ngo/en/copa-bitcoin/,Upcoming,"Surf tournament + Bitcoin adoption; 2nd largest surf tournament in Huanchaco; Bitcoin + tourism + culture",Yes - official site (motivperu.ngo) + btceventsmap + satlantis
+Bitcoin Treasuries Unconference NYC 2026,September 17,September 17,September,Q3,New York City (NY),USA,North America,Unconference,Yes,No,https://luma.com/btunyc,Upcoming,"Lavan Midtown New York; 641 W 42nd St; inaugural edition was 2025",Yes - official Luma page (confirmed Sep 17; btceventsmap had wrong Sep 20-21)
+Noderunners Conference 2026,September 19,September 19,September,Q3,Arnhem,Netherlands,Europe,Conference,Yes,No,,Upcoming,"Self-sovereignty + node running; Netherlands",Yes - proofofconference + btceventsmap
+Midwest Bitcoin Summit 2026,September 23,September 24,September,Q3,Columbus (OH),USA,North America,Summit,Yes,No,,Upcoming,"Bitcoin adoption + business use cases; Columbus OH",Yes - proofofconference + btceventsmap + bitcoinonly.events
+European Mining Summit (EMS) 2026,September 23,September 23,September,Q3,Helsinki,Finland,Europe,Summit,Yes,Yes,https://miningsummit.eu,Upcoming,"Bitcoin mining + Nordic energy sector; focused single-day event",Yes - official site + Braiins list + proofofconference + btceventsmap
+BTC Helsinki (BTCHEL) 2026,September 25,September 26,September,Q3,Helsinki,Finland,Europe,Conference,Yes,Yes,https://btchel.com,Upcoming,"Bitcoin payments + finances + mining; only Nordic Bitcoin conference",Yes - official site + Braiins list + btceventsmap
+BSE: Bitcoin - Sovereignty - Economics 2026,September 12,September 12,September,Q3,Bury St Edmunds,England,Europe,Conference,Yes,No,,Upcoming,"UK Bitcoin sovereignty + economics",Yes - proofofconference
+bitcoin++ Berlin 2026,October 1,October 3,October,Q4,Berlin,Germany,Europe,Conference,Yes,No,https://btcplusplus.dev/conf/berlin26,Upcoming,"Developer conference; payments edition",Yes - btcplusplus.dev + btceventsmap + proofofconference
+Watch Out Bitcoin! 2026,October 2,October 4,October,Q4,Madrid,Spain,Europe,Conference,Yes,No,https://wobitcoin.org,Upcoming,"Annual Spanish-language Bitcoin conference; Madrid; 2-4 Oct confirmed",Yes - official site + btceventsmap + proofofconference
+TABConf 2026,October 12,October 15,October,Q4,Atlanta (GA),USA,North America,Conference,Yes,No,https://tabconf.com,Upcoming,"Technical Atlanta Bitcoin Conference; 8th edition; deep Bitcoin dev focus",Yes - official site + proofofconference
+Canadian Bitcoin Conference 2026,October 2,October 3,October,Q4,TBD,Canada,North America,Conference,Yes,No,https://canadianbitcoinconf.com,Upcoming,"Annual Canadian Bitcoin conference; Oct 2-3 confirmed from official site",Yes - official site
+Bitcoin Bush Bash Busselton 2026,October 16,October 18,October,Q4,Busselton,Australia,Oceania,Retreat,Yes,No,https://bitcoinbushbash.info,Upcoming,"Western Australia",Yes - proofofconference
+Imagine If... 2026,October 5,October 6,October,Q4,Nashville (TN),USA,North America,Summit,Yes,Yes,https://bitcoinpark.com/imagineif/,Upcoming,"Bitcoin + AI + energy + freedom tech; Bitcoin Park Nashville",Yes - Braiins list + btceventsmap
+Bitcoin for Financial Services Summit (BFFS) 2026,October 21,October 23,October,Q4,Denver (CO),USA,North America,Summit,Yes,No,https://bffs.media,Upcoming,"Bitcoin for financial services industry",Yes - Braiins list
+AIM Summit Dubai 2026,October,,October,Q4,Dubai,UAE,Middle East,Summit,No,No,https://aimsummit.com,Upcoming,"Alternative investments + Bitcoin; Dubai GCC",Yes - Braiins list
+Mining Roundtable Dallas 2026,October,,October,Q4,Dallas (TX),USA,North America,Roundtable,Yes,Yes,,Upcoming,"Private Bitcoin mining industry roundtable",Yes - Braiins list
+Lugano Plan B Forum 2026,October 23,October 24,October,Q4,Lugano,Switzerland,Europe,Forum,Yes,No,https://planb.lugano.ch/planb-forum/,Upcoming,"Annual Plan B Network flagship; Switzerland; Peer ticket 249 CHF",Yes - official site + btceventsmap + proofofconference
+DTECH Data Centers & AI 2026,May 12,May 14,May,Q2,Scottsdale (AZ),USA,North America,Conference,No,Yes,https://dtech-events.com/data-ai,Upcoming,"Data centers + AI + Bitcoin mining power",Yes - Braiins list
+AIM Summit London 2026,May 18,May 19,May,Q2,London,UK,Europe,Summit,No,No,https://aimsummit.com,Upcoming,"Alternative investments + Bitcoin; London",Yes - Braiins list
+Digital Asset Summit London 2026,May 13,May 14,May,Q2,London,UK,Europe,Summit,No,No,https://blockworks.co/event/digital-asset-summit,Upcoming,"Blockworks Europe edition; London",Yes - Braiins list
+Digital Assets Week NYC 2026,May 13,May 14,May,Q2,New York City (NY),USA,North America,Conference,No,No,https://daweek.org/usa-26,Upcoming,"Digital assets + Bitcoin; NYC",Yes - Braiins list
+Bitcoin Amsterdam 2026,November 5,November 6,November,Q4,Amsterdam,Netherlands,Europe,Conference,Yes,No,https://amsterdam.b.tc,Upcoming,"BTC Inc flagship Europe event; confirmed Nov 5-6",Yes - proofofconference + btceventsmap
+Bitcoin For Corporations (BFC) - Bitcoin Amsterdam Symposium,November 13,November 13,November,Q4,Amsterdam,Netherlands,Europe,Symposium,Yes,No,https://bitcoinforcorporations.com/,Upcoming,"Co-located with Bitcoin Amsterdam",Yes - official site
+NABS (North American Blockchain Summit) 2026,November 18,November 19,November,Q4,Arlington (TX),USA,North America,Summit,No,No,https://www.northamericanblockchainsummit.com,Upcoming,"Digital assets + Bitcoin; Texas",Yes - Braiins list
+SatsConf 2026,November 6,November 7,November,Q4,São Paulo,Brazil,Latin America,Conference,Yes,No,https://satsconf.com.br,Upcoming,"Brazil's premier Bitcoin-only conference; confirmed Nov 6 main event Nov 7 VIP dinner; Btrust-supported",Yes - official site (satsconf.com.br)
+bitcoin++ Seoul 2026,November 5,November 6,November,Q4,Seoul,South Korea,Asia,Conference,Yes,No,https://btcplusplus.dev/conf/seoul,Upcoming,"Developer conference; privacy edition",Yes - btcplusplus.dev
+Bitcoin Korea Conference 2026,November 7,November 8,November,Q4,Seoul,South Korea,Asia,Conference,Yes,No,https://www.bitcoinkoreaconference.com/,Upcoming,"COEX Convention Center; 2 days education + workshops + Lightning market; confirmed Nov 7-8",Yes - Plan B Academy + btceventsmap
+Bitfest 2026,November 20,November 22,November,Q4,Manchester,England,Europe,Festival,Yes,No,,Upcoming,"UK Bitcoin festival; Manchester",Yes - proofofconference
+Bitcoin: A Competitive Advantage 2026,November 13,November 13,November,Q4,Derby,England,Europe,Conference,Yes,No,,Upcoming,"UK Bitcoin business conference",Yes - proofofconference
+LABITCONF 2026,November 29,December 1,November,Q4,Buenos Aires,Argentina,Latin America,Conference,No,No,https://labitconf.com,Upcoming,"Latin America's largest Bitcoin conference; Buenos Aires edition; Nov 29-Dec 1",Yes - official site
+Africa Bitcoin Conference 2026,December 2,December 5,December,Q4,Blantyre,Malawi,Africa,Conference,Yes,No,https://afrobitcoin.org,Upcoming,"5th edition; Blantyre MALAWI (confirmed); Btrust-supported; past speakers: Jack Dorsey, Jack Mallers",Yes - official site (afrobitcoin.org)
+Blockchain Life Dubai 2026,December 2,December 3,December,Q4,Dubai,UAE,Middle East,Conference,No,No,https://blockchain-life.com,Upcoming,"Large crypto conference; Bitcoin track; Dubai; 10,000+ attendees",Yes - Braiins list
+Bitcoin MENA 2026,December 8,December 8,December,Q4,Abu Dhabi,UAE,Middle East,Conference,Yes,No,https://mena.b.tc,Upcoming,"BTC Inc flagship Middle East event; annual flagship",Yes - official site
+Bitcoin For Corporations (BFC) - Bitcoin MENA Symposium,December 8,December 8,December,Q4,Abu Dhabi,UAE,Middle East,Symposium,Yes,No,https://bitcoinforcorporations.com/,Upcoming,"Co-located with Bitcoin MENA",Yes - official site
+Africa Bitcoin Mining Summit (ABMS) 2026,TBD,,TBD,TBD,TBD,Africa,Africa,Summit,Yes,Yes,,TBD,"4th edition; GAMA Alliance; renewable energy Bitcoin mining in Africa",Partial - Forbes article
+Adopting Bitcoin East Africa 2026,TBD,,TBD,TBD,Nairobi,Kenya,Africa,Conference,Yes,No,https://ke26.adoptingbitcoin.org,TBD,"East Africa Bitcoin adoption conference",Partial - adoptingbitcoin.org
+Baltic Honeybadger 2026,TBD,,TBD,TBD,Riga,Latvia,Europe,Conference,Yes,No,https://baltichoneybadger.com,TBD,"2025 edition was Aug 9-10; 2026 dates NOT yet announced; check baltichoneybadger.com",Yes - official site (no 2026 date announced)
+Dakar Bitcoin Days 2026,TBD,,TBD,TBD,Dakar,Senegal,Africa,Conference,Yes,No,,TBD,"West Africa Bitcoin conference; Btrust-supported",Partial - Forbes article
+Bitplebs Summit 2026,TBD,,TBD,TBD,Goa,India,Asia,Summit,Yes,No,,TBD,"India Bitcoin dev + education; Bitshala + Plebs Stronger Together; Btrust-supported",Partial - Forbes article
+Mining Disrupt Texas 2026,TBD,,TBD,TBD,Texas,USA,North America,Summit,Yes,Yes,https://miningdisrupt.com,TBD,"Mining Disrupt Texas edition; rotates every 8 months",Yes - official site
+Africa Bitcoin Mining Summit 2026,TBD,,TBD,TBD,TBD,Africa,Africa,Summit,Yes,Yes,,TBD,"4th edition; GAMA Alliance",Partial - Braiins list
+WDMS USA 2026,TBD,,TBD,TBD,USA,USA,North America,Summit,Yes,Yes,,TBD,"Mining summit; dates TBD",Partial - Braiins list
+WDMS GCC 2026,TBD,,TBD,TBD,UAE/GCC,UAE,Middle East,Summit,Yes,Yes,,TBD,"Mining summit; GCC region",Partial - Braiins list
+Empower Summit 2026,TBD,,TBD,TBD,Houston (TX),USA,North America,Summit,Yes,Yes,,TBD,"Bitcoin energy + mining; Houston TX",Partial - Braiins list
+Presidio Bitcoin 2026,TBD,,TBD,TBD,San Francisco (CA),USA,North America,Conference,Yes,No,https://www.presidiobitcoin.com,TBD,"San Francisco Bitcoin conference",Partial - Braiins list
+Advancing Bitcoin 2026,TBD,,TBD,TBD,London,UK,Europe,Conference,Yes,No,https://www.advancingbitcoin.com,TBD,"Bitcoin developer conference; UK; watch for 2026 announcement",Partial - historical pattern
+Australian Crypto Convention 2026,TBD,,TBD,TBD,Sydney,Australia,Oceania,Conference,No,No,https://www.grandstandevents.com.au/expos/australian-crypto-convention/,TBD,"ICC Sydney; crypto + Bitcoin",Partial - search results
+NZCryptoCon 2026,TBD,,TBD,TBD,Auckland,New Zealand,Oceania,Conference,No,No,https://nzcryptocon.com,TBD,"New Zealand's first large-scale crypto event",Partial - search results
+Bitcoin 2027,July 15,July 17,July,Q3,Nashville (TN),USA,North America,Conference,Yes,No,https://b.tc/conference/2027,Future 2027,"Already announced; Music City Center Nashville; BitBlockBoom 2027 also April 1-4 Fort Worth",Yes - b.tc + btceventsmap
+BitBlockBoom! 2027,April 1,April 4,April,Q2,Fort Worth (TX),USA,North America,Conference,Yes,No,https://bitblockboom.com,Future 2027,"10th anniversary edition; Fort Worth Stockyard Station Stampede Ballroom",Yes - official site + btceventsmap
+Swiss Bitcoin Conference 2027 (SBC27),April 22,April 25,April,Q2,Kreuzlingen,Switzerland,Europe,Conference,Yes,No,https://swissbitcoinconference.com/,Future 2027,"5th edition; Kreuzlingen Bodensee",Yes - official site
+</script>
+
+<script>
+'use strict';
+/* ============================================================
+   BTCCONF TERMINAL — JS
+============================================================ */
+const STORAGE_KEY = 'btcConfsTracker.v2';
+const MONTHS = { 'January':1,'February':2,'March':3,'April':4,'May':5,'June':6,'July':7,'August':8,'September':9,'October':10,'November':11,'December':12 };
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTH_SHORT = { January:'JAN',February:'FEB',March:'MAR',April:'APR',May:'MAY',June:'JUN',July:'JUL',August:'AUG',September:'SEP',October:'OCT',November:'NOV',December:'DEC' };
+const SEED_HEADERS = ['Conference Name','Start Date','End Date','Month','Quarter','City','Country','Region','Type','Bitcoin-Only','Mining Focus','Website','Status','Notes / Key Details','Verified'];
+const FIELD_MAP = {
+  'Conference Name':'name','Start Date':'startDate','End Date':'endDate','Month':'month','Quarter':'quarter',
+  'City':'city','Country':'country','Region':'region','Type':'type','Bitcoin-Only':'btcOnly',
+  'Mining Focus':'miningFocus','Website':'website','Status':'status','Notes / Key Details':'notes','Verified':'verified',
+  'Category':'category'
+};
+
+// Today (in this app's universe): May 7, 2026
+const TODAY = new Date(2026, 4, 7);
+
+/* CSV parser */
+function parseCSV(text) {
+  const rows = []; let i = 0, field = '', row = [], inQ = false;
+  while (i < text.length) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (text[i+1] === '"') { field += '"'; i += 2; continue; }
+        inQ = false; i++; continue;
+      }
+      field += ch; i++; continue;
+    }
+    if (ch === '"') { inQ = true; i++; continue; }
+    if (ch === ',') { row.push(field); field = ''; i++; continue; }
+    if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+    if (ch === '\r') { i++; continue; }
+    field += ch; i++;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function csvEscape(v) {
+  if (v == null) return '';
+  const s = String(v);
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function slugifyId(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 80); }
+
+/* Generate ticker symbol from conference name */
+function tickerSymbol(name) {
+  const yearMatch = name.match(/(20\d{2})/);
+  const yr = yearMatch ? yearMatch[1].slice(2) : '';
+  const cleaned = name
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/20\d{2}/g, '')
+    .replace(/[^a-zA-Z0-9 ]/g, ' ')
+    .trim();
+  const stop = new Set(['the','of','and','for','at','to','by','in','on','de','la','el','das','der','le','les']);
+  const words = cleaned.split(/\s+/).filter(w => w.length > 1 && !stop.has(w.toLowerCase()));
+  let sym;
+  if (words.length >= 3) sym = words.slice(0, 4).map(w => w[0]).join('').toUpperCase();
+  else if (words.length === 2) sym = (words[0].slice(0,3) + words[1].slice(0,2)).toUpperCase();
+  else if (words.length === 1) sym = words[0].slice(0, 5).toUpperCase();
+  else sym = 'CONF';
+  return (sym + yr).slice(0, 8);
+}
+
+/* ISO date string for table column */
+function isoDateOf(c, which) {
+  const dateStr = which === 'end' ? (c.endDate || c.startDate) : c.startDate;
+  if (!dateStr || dateStr === 'TBD') return '—';
+  const month = c.month || (dateStr.split(' ')[0]);
+  const day = parseInt((dateStr.replace(c.month || '', '')).replace(/[^0-9]/g, '')) || parseInt(dateStr.split(' ')[1]) || 1;
+  const m = MONTHS[month] || 0;
+  if (!m) return '—';
+  const yr = c.status === 'Future 2027' ? 2027 : 2026;
+  return `${yr}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+function dateSortKey(c) {
+  if (c.status === 'Future 2027') {
+    const m = MONTHS[c.month] || 12;
+    const d = parseInt((c.startDate||'').replace(/[^0-9]/g, '')) || 1;
+    return 20270000 + m*100 + d;
+  }
+  if (!c.month || c.month === 'TBD' || c.startDate === 'TBD' || !c.startDate) return 99999999;
+  const m = MONTHS[c.month] || 12;
+  const d = parseInt((c.startDate||'').replace(/[^0-9]/g, '')) || 1;
+  return 20260000 + m*100 + d;
+}
+function endSortKey(c) {
+  if (c.status === 'Future 2027') {
+    const m = MONTHS[c.month] || 12;
+    const d = parseInt((c.endDate || c.startDate || '').replace(/[^0-9]/g, '')) || 1;
+    return 20270000 + m*100 + d;
+  }
+  if (!c.month || c.month === 'TBD') return 99999999;
+  const m = MONTHS[c.month] || 12;
+  const d = parseInt((c.endDate || c.startDate || '').replace(/[^0-9]/g, '')) || 1;
+  return 20260000 + m*100 + d;
+}
+/* Days until start (positive = upcoming, negative = past) */
+function daysUntil(c) {
+  if (!c.month || c.month === 'TBD') return null;
+  const yr = c.status === 'Future 2027' ? 2027 : 2026;
+  const m = (MONTHS[c.month] || 1) - 1;
+  const d = parseInt((c.startDate||'').replace(/[^0-9]/g, '')) || 1;
+  const target = new Date(yr, m, d);
+  const diff = Math.round((target - TODAY) / 86400000);
+  return diff;
+}
+function fmtDays(n) {
+  if (n == null) return '—';
+  const sign = n >= 0 ? '+' : '-';
+  return sign + String(Math.abs(n)).padStart(3, '0');
+}
+
+/* Storage */
+function loadOverlay() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { return {}; } }
+function saveOverlay(ov) { localStorage.setItem(STORAGE_KEY, JSON.stringify(ov)); }
+
+function buildBaseConferences() {
+  const rows = parseCSV(document.getElementById('seed-data').textContent.trim());
+  const headers = rows[0];
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r || !r.length || (r.length === 1 && !r[0])) continue;
+    const obj = {};
+    headers.forEach((h, idx) => { const k = FIELD_MAP[h] || h; obj[k] = (r[idx] || '').trim(); });
+    if (!obj.name) continue;
+    obj._id = slugifyId(obj.name);
+    obj.symbol = tickerSymbol(obj.name);
+    if (!obj.category) obj.category = deriveCategory(obj);
+    out.push(obj);
+  }
+  return out;
+}
+
+function mergeOverlay(base, overlay) {
+  const map = new Map(base.map(b => [b._id, { ...b }]));
+  for (const id of Object.keys(overlay)) {
+    const ov = overlay[id]; if (!ov) continue;
+    if (map.has(id)) {
+      if (ov.deleted) { map.delete(id); continue; }
+      Object.assign(map.get(id), ov);
+      map.get(id)._edited = !!ov._edited;
+      // re-derive symbol if name changed
+      if (ov.name) map.get(id).symbol = tickerSymbol(ov.name);
+    } else if (ov._custom && !ov.deleted) {
+      const name = ov.name || id;
+      map.set(id, { _id: id, symbol: tickerSymbol(name), ...ov });
+    }
+  }
+  // Normalize: ensure every conference has a category (derive from legacy fields if absent)
+  for (const c of map.values()) {
+    if (c.category === undefined || c.category === null) c.category = deriveCategory(c);
+  }
+  return [...map.values()];
+}
+function getConference(id) { return STATE.conferences.find(c => c._id === id); }
+
+/* ===== CATEGORY + REGION HELPERS ===== */
+function deriveCategory(c) {
+  // Used as a fallback when c.category is undefined / never set.
+  if (c.miningFocus === 'Yes') return 'Mining';
+  if (c.btcOnly === 'Yes') return 'Bitcoin-Only';
+  if (c.btcOnly === 'No') return 'General Crypto';
+  return '';
+}
+function getCategoryColor(cat) {
+  if (!cat) return 'var(--text-4)';
+  const k = cat.toLowerCase();
+  if (k.includes('mining')) return 'var(--plum)';
+  if (k.includes('bitcoin')) return 'var(--orange)';
+  if (k.includes('lightning') || k === 'ln') return 'var(--cyan)';
+  if (k.includes('general') || k.includes('crypto')) return 'var(--text-3)';
+  if (k.includes('defi')) return 'var(--green)';
+  // Stable hash-based fallback
+  let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0;
+  const palette = ['var(--orange)', 'var(--cyan)', 'var(--green)', 'var(--plum)', '#c0a000', '#ff7a4d'];
+  return palette[Math.abs(h) % palette.length];
+}
+function getAllCategories() {
+  const set = new Set();
+  for (const c of STATE.conferences) {
+    const cat = c.category || '';
+    if (cat) set.add(cat);
+  }
+  // Always offer the canonical seeds even if no conference has them yet
+  ['Bitcoin-Only', 'Mining', 'Lightning', 'General Crypto'].forEach(c => set.add(c));
+  return [...set].sort();
+}
+function getAllRegions() {
+  const set = new Set();
+  for (const c of STATE.conferences) {
+    if (c.region) set.add(c.region);
+  }
+  return [...set].sort();
+}
+function makePill(text, color) {
+  return el('span', { class: 'np-pill', style: `color:${color}; border-color:${color};` }, (text || '').toString().toUpperCase());
+}
+
+/* Notion-style picker: searchable dropdown with create-on-Enter */
+function makeNotionPicker(value, getOptions, onSave, opts) {
+  opts = opts || {};
+  const colorFn = opts.colorFn || (() => 'var(--text-3)');
+  const placeholder = opts.placeholder || 'SELECT…';
+  const allowCreate = opts.allowCreate !== false;
+  const allowClear = opts.allowClear !== false;
+  let current = value || '';
+
+  const wrap = el('div', { class: 'np' });
+  const display = el('button', { type: 'button', class: 'np-display' });
+  const pop = el('div', { class: 'np-pop hidden' });
+  const search = el('input', { type: 'text', class: 'np-search', placeholder: 'SEARCH OR ADD NEW…' });
+  const list = el('div', { class: 'np-list' });
+  pop.appendChild(search); pop.appendChild(list);
+
+  let activeIdx = 0;
+  let optionItems = [];
+
+  function renderDisplay() {
+    display.innerHTML = '';
+    if (current) display.appendChild(makePill(current, colorFn(current)));
+    else display.appendChild(el('span', { class: 'np-placeholder' }, placeholder));
+    display.appendChild(el('span', { class: 'np-chevron' }, '▾'));
+  }
+  function highlight() {
+    optionItems.forEach((o, i) => o.classList.toggle('active', i === activeIdx));
+  }
+  function renderOptions() {
+    const q = search.value.trim();
+    list.innerHTML = '';
+    optionItems = [];
+    activeIdx = 0;
+    const all = (getOptions() || []).filter(Boolean);
+    const filtered = q ? all.filter(c => c.toLowerCase().includes(q.toLowerCase())) : all;
+    const exact = all.find(c => c.toLowerCase() === q.toLowerCase());
+    for (const cat of filtered) {
+      const opt = el('div', { class: 'np-opt' + (cat === current ? ' selected' : '') });
+      opt.appendChild(makePill(cat, colorFn(cat)));
+      if (cat === current) opt.appendChild(el('span', { class: 'np-check' }, '✓'));
+      opt.addEventListener('click', () => commit(cat));
+      list.appendChild(opt);
+      optionItems.push(opt);
+    }
+    if (allowCreate && q && !exact) {
+      const opt = el('div', { class: 'np-opt np-create' });
+      opt.appendChild(el('span', { class: 'np-create-prefix' }, '+ CREATE'));
+      opt.appendChild(makePill(q, colorFn(q)));
+      opt.addEventListener('click', () => commit(q));
+      list.appendChild(opt);
+      optionItems.push(opt);
+    }
+    if (allowClear && current && !q) {
+      const opt = el('div', { class: 'np-opt np-clear' }, '× CLEAR');
+      opt.addEventListener('click', () => commit(''));
+      list.appendChild(opt);
+      optionItems.push(opt);
+    }
+    if (!optionItems.length) {
+      list.appendChild(el('div', { class: 'np-empty' }, 'NO MATCH — TYPE TO CREATE'));
+    }
+    highlight();
+  }
+  function commit(v) {
+    current = v;
+    renderDisplay();
+    onSave(v);
+    close();
+  }
+  function open() {
+    pop.classList.remove('hidden');
+    search.value = '';
+    renderOptions();
+    setTimeout(() => search.focus(), 10);
+    setTimeout(() => document.addEventListener('mousedown', outsideHandler), 0);
+  }
+  function close() {
+    pop.classList.add('hidden');
+    document.removeEventListener('mousedown', outsideHandler);
+  }
+  function outsideHandler(e) { if (!wrap.contains(e.target)) close(); }
+
+  display.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (pop.classList.contains('hidden')) open(); else close();
+  });
+  search.addEventListener('input', renderOptions);
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (optionItems[activeIdx]) optionItems[activeIdx].click();
+      else if (search.value.trim() && allowCreate) commit(search.value.trim());
+    } else if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx+1, optionItems.length-1); highlight(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx-1, 0); highlight(); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  });
+
+  renderDisplay();
+  wrap.appendChild(display);
+  wrap.appendChild(pop);
+  return wrap;
+}
+function updateConference(id, patch) {
+  const ov = loadOverlay();
+  ov[id] = { ...(ov[id] || {}), ...patch, _edited: true, _updatedAt: Date.now() };
+  saveOverlay(ov);
+  STATE.conferences = mergeOverlay(buildBaseConferences(), loadOverlay());
+  render();
+}
+function deleteConference(id) {
+  const ov = loadOverlay();
+  ov[id] = { ...(ov[id] || {}), deleted: true, _updatedAt: Date.now() };
+  saveOverlay(ov);
+  STATE.conferences = mergeOverlay(buildBaseConferences(), loadOverlay());
+  if (STATE.openId === id) closePanel();
+  render();
+  toast('CONFERENCE REMOVED');
+}
+
+/* Column definitions — drag-droppable, per-column filters */
+const COLUMNS = [
+  { id: 'priority',      label: '',          width:  22, sortable: false, filterable: false, align: 'center', noPrefix: true, frozen: true },
+  { id: 'name',          label: 'Conference',width: 280, sortable: true,  filterable: true,  type: 'text' },
+  { id: 'startDate',     label: 'Start',     width: 110, sortable: true,  filterable: false, sortKey: 'startSort' },
+  { id: 'endDate',       label: 'End',       width: 110, sortable: true,  filterable: false, sortKey: 'endSort' },
+  { id: 'city',          label: 'Location',  width: 200, sortable: true,  filterable: true,  type: 'text' },
+  { id: 'region',        label: 'Region',    width: 140, sortable: true,  filterable: true,  type: 'select' },
+  { id: 'type',          label: 'Type',      width: 110, sortable: true,  filterable: true,  type: 'select' },
+  { id: 'category',      label: 'Category',  width: 150, sortable: true,  filterable: true,  type: 'select' },
+  { id: 'daysUntil',     label: 'Days',      width:  72, sortable: true,  filterable: false, align: 'right' },
+  { id: 'bdStatus',      label: 'BD',        width: 110, sortable: true,  filterable: true,  type: 'bd' },
+  { id: 'contactsCount', label: 'Contacts',  width:  80, sortable: true,  filterable: false, align: 'right' },
+  { id: 'website',       label: 'Website',   width: 200, sortable: false, filterable: false },
+  { id: 'arrow',         label: '',          width:  28, sortable: false, filterable: false, align: 'center', noPrefix: true, frozen: true },
+];
+const COL_STORAGE_KEY = 'btcConfsTracker.columns.v1';
+
+/* State */
+const STATE = {
+  conferences: [],
+  search: '',
+  filters: { status: 'Upcoming', region: '', country: '', type: '', bd: '', priorityOnly: false },
+  sort: { key: 'startSort', dir: 'asc' },
+  view: 'table',
+  openId: null,
+  openTab: 'overview',
+  editing: false, // panel edit mode
+  cmdkActiveIdx: 0,
+  columnOrder: COLUMNS.map(c => c.id),
+  columnFilters: {}, // { colId: string | string[] }
+  columnWidths: {}, // { colId: number } — user overrides
+};
+STATE.conferences = mergeOverlay(buildBaseConferences(), loadOverlay());
+
+function loadColumnConfig() {
+  try {
+    const data = JSON.parse(localStorage.getItem(COL_STORAGE_KEY));
+    if (data?.order) {
+      const valid = data.order.filter(id => COLUMNS.find(c => c.id === id));
+      // Add any new columns that didn't exist when config was saved
+      for (const c of COLUMNS) if (!valid.includes(c.id)) valid.push(c.id);
+      STATE.columnOrder = valid;
+    }
+    if (data?.filters) STATE.columnFilters = data.filters;
+    if (data?.widths && typeof data.widths === 'object') {
+      const w = {};
+      for (const [k, v] of Object.entries(data.widths)) {
+        const n = Number(v);
+        if (Number.isFinite(n) && n >= 40 && n <= 800) w[k] = n;
+      }
+      STATE.columnWidths = w;
+    }
+  } catch (e) {}
+}
+function saveColumnConfig() {
+  localStorage.setItem(COL_STORAGE_KEY, JSON.stringify({
+    order: STATE.columnOrder, filters: STATE.columnFilters, widths: STATE.columnWidths
+  }));
+}
+function getColWidth(col) {
+  const w = STATE.columnWidths[col.id];
+  return Number.isFinite(w) ? w : col.width;
+}
+loadColumnConfig();
+
+function bdContactsCount(c) {
+  return ((c.speakers||[]).filter(s => s.contactKnown).length) + ((c.organizers||[]).filter(o => o.contactKnown).length);
+}
+
+function applyFilters() {
+  const f = STATE.filters;
+  const q = STATE.search.toLowerCase().trim();
+  let list = STATE.conferences.filter(c => {
+    if (f.status && c.status !== f.status) return false;
+    if (f.region && c.region !== f.region) return false;
+    if (f.country && c.country !== f.country) return false;
+    if (f.type && c.type !== f.type) return false;
+    if (f.priorityOnly && c.priority !== 'high' && c.priority !== 'medium') return false;
+    if (f.bd) {
+      if (f.bd === 'any') { if (!c.bdStatus) return false; }
+      else if (c.bdStatus !== f.bd) return false;
+    }
+    if (q) {
+      const blob = [c.name, c.symbol, c.city, c.country, c.region, c.type, c.category, c.notes, c.website, c.ourContacts, c.internalNotes,
+        ...(c.speakers||[]).flatMap(s => [s.name, s.company, s.notes]),
+        ...(c.organizers||[]).flatMap(o => [o.name, o.company, o.notes])
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+  // Column-level filters (from header dropdowns)
+  for (const colId of Object.keys(STATE.columnFilters)) {
+    const fv = STATE.columnFilters[colId];
+    if (fv == null || fv === '' || (Array.isArray(fv) && !fv.length)) continue;
+    const col = COLUMNS.find(c => c.id === colId); if (!col) continue;
+    list = list.filter(c => {
+      const v = c[colId];
+      if (col.type === 'text') return (v || '').toString().toLowerCase().includes(String(fv).toLowerCase());
+      if (col.type === 'select' || col.type === 'bd') return Array.isArray(fv) ? fv.includes(v) : v === fv;
+      if (col.type === 'yesno') return v === fv;
+      return true;
+    });
+  }
+  const k = STATE.sort.key;
+  const dir = STATE.sort.dir === 'asc' ? 1 : -1;
+  list.sort((a, b) => {
+    let av, bv;
+    if (k === 'startSort') { av = dateSortKey(a); bv = dateSortKey(b); }
+    else if (k === 'endSort') { av = endSortKey(a); bv = endSortKey(b); }
+    else if (k === 'contactsCount') { av = bdContactsCount(a); bv = bdContactsCount(b); }
+    else if (k === 'daysUntil') { av = daysUntil(a) ?? 99999; bv = daysUntil(b) ?? 99999; }
+    else { av = (a[k]||'').toLowerCase(); bv = (b[k]||'').toLowerCase(); }
+    if (av < bv) return -1 * dir;
+    if (av > bv) return 1 * dir;
+    return 0;
+  });
+  return list;
+}
+
+function el(tag, attrs={}, children=[]) {
+  const e = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'html') e.innerHTML = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null || c === false) continue;
+    e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+
+function statusTag(s) {
+  const cls = s === 'Past' ? 'past' : s === 'Upcoming' ? 'upcoming' : s === 'TBD' ? 'tbd' : 'future';
+  const label = s === 'Future 2027' ? '2027' : (s || '—').toUpperCase();
+  return el('span', { class: `status-tag ${cls}` }, label);
+}
+function bdPill(c) {
+  if (!c.bdStatus) return el('span', { class: 'bd-pill empty' }, '—');
+  const labels = { interested:'INTERESTED', tracking:'TRACKING', registered:'REGISTERED', attending:'ATTENDING', attended:'ATTENDED', passed:'PASSED' };
+  return el('span', { class: `bd-pill ${c.bdStatus}` }, labels[c.bdStatus] || c.bdStatus.toUpperCase());
+}
+function prettyDomain(url) { try { return new URL(url).hostname.replace(/^www\./,''); } catch (e) { return url; } }
+
+/* ---- Column-grid table ---- */
+function renderCellContent(col, c) {
+  switch (col.id) {
+    case 'priority':
+      return el('span', { class: `prio ${c.priority||''}`, title: c.priority || 'no priority' });
+    case 'name': {
+      const wrap = el('span', { class: 'name-cell' });
+      if (c._custom) wrap.appendChild(el('span', { class: 'custom-mark', title: 'Custom' }, '◆'));
+      else if (c._edited) wrap.appendChild(el('span', { class: 'edited-mark', title: 'Edited' }, '●'));
+      wrap.appendChild(el('span', { class: 'name-text', title: c.name }, c.name));
+      return wrap;
+    }
+    case 'startDate':
+      return el('span', { class: 'date-cell' }, isoDateOf(c, 'start'));
+    case 'endDate':
+      return el('span', { class: 'date-cell' }, isoDateOf(c, 'end'));
+    case 'city': {
+      const wrap = el('span', { class: 'location-cell' });
+      if (c.city) {
+        wrap.appendChild(el('span', { class: 'city' }, c.city.toUpperCase()));
+        if (c.country && c.city.toLowerCase() !== c.country.toLowerCase()) {
+          wrap.appendChild(document.createTextNode(' · '));
+          wrap.appendChild(el('span', { class: 'country' }, c.country.toUpperCase()));
+        }
+      } else if (c.country) {
+        wrap.appendChild(el('span', { class: 'country' }, c.country.toUpperCase()));
+      } else { wrap.classList.add('muted'); wrap.textContent = '—'; }
+      return wrap;
+    }
+    case 'region':
+      return el('span', { class: 'muted' }, (c.region || '—').toUpperCase());
+    case 'type':
+      return el('span', { class: 'muted' }, (c.type || '—').toUpperCase());
+    case 'category': {
+      const cat = c.category || '';
+      if (!cat) return el('span', { class: 'muted' }, '—');
+      return makePill(cat, getCategoryColor(cat));
+    }
+    case 'daysUntil': {
+      const dn = daysUntil(c);
+      const span = el('span', {});
+      span.style.color = dn == null ? 'var(--text-4)' : (dn >= 0 ? 'var(--green)' : 'var(--text-4)');
+      span.textContent = fmtDays(dn);
+      return span;
+    }
+    case 'status':
+      return statusTag(c.status);
+    case 'bdStatus':
+      return bdPill(c);
+    case 'contactsCount': {
+      const cn = bdContactsCount(c);
+      const span = el('span', { class: 'contacts-cell' + (cn ? ' has' : '') });
+      span.textContent = cn ? String(cn).padStart(2, '0') : '—';
+      return span;
+    }
+    case 'website':
+      return c.website
+        ? el('a', { href: c.website, target: '_blank', class: 'web-link', onclick: e => e.stopPropagation() }, prettyDomain(c.website))
+        : el('span', { class: 'muted' }, '—');
+    case 'arrow':
+      return el('span', { class: 'col-arrow-cell' }, '►');
+    default:
+      return c[col.id] || '—';
+  }
+}
+
+function renderTableGrid(rows) {
+  const headerRow = document.getElementById('dt-header-row');
+  headerRow.innerHTML = '';
+  const cols = STATE.columnOrder.map(id => COLUMNS.find(c => c.id === id)).filter(Boolean);
+
+  for (const col of cols) {
+    const th = el('div', {
+      class: 'dt-cell dt-th'
+        + (col.align === 'right' ? ' align-right' : '')
+        + (col.align === 'center' ? ' align-center' : '')
+        + (col.noPrefix ? ' no-prefix' : ''),
+      style: `width: ${getColWidth(col)}px;`,
+      'data-col': col.id,
+    });
+    if (!col.frozen) th.setAttribute('draggable', 'true');
+    th.setAttribute('role', 'columnheader');
+    if (col.sortable) {
+      const sortKey = col.sortKey || col.id;
+      const isSorted = STATE.sort.key === sortKey;
+      th.setAttribute('aria-sort', isSorted ? (STATE.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+    }
+    // Resizer handle (suppress reorder-drag while hovering the handle)
+    const resizer = el('div', { class: 'dt-resizer', 'data-resizer-for': col.id, draggable: 'false', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': `Resize ${col.label || col.id} column` });
+    resizer.addEventListener('mousedown', (e) => startColumnResize(e, col));
+    resizer.addEventListener('click', (e) => e.stopPropagation());
+    resizer.addEventListener('mouseenter', () => { if (!col.frozen) th.removeAttribute('draggable'); });
+    resizer.addEventListener('mouseleave', () => { if (!col.frozen) th.setAttribute('draggable', 'true'); });
+    th.appendChild(resizer);
+
+    if (col.label) {
+      const label = el('span', { class: 'th-label', onclick: () => col.sortable && sortByColumn(col) }, col.label);
+      th.appendChild(label);
+      const sortKey = col.sortKey || col.id;
+      if (STATE.sort.key === sortKey) th.appendChild(el('span', { class: 'th-sort' }, STATE.sort.dir === 'asc' ? '▲' : '▼'));
+      if (col.filterable) {
+        const hasFilter = !!STATE.columnFilters[col.id];
+        const fbtn = el('button', {
+          class: 'th-filter' + (hasFilter ? ' active' : ''),
+          title: 'Filter ' + col.label,
+          'aria-label': `Filter ${col.label}${hasFilter ? ' (active)' : ''}`,
+          'aria-haspopup': 'dialog',
+          onclick: (e) => { e.stopPropagation(); openColumnFilter(col, e.currentTarget); }
+        }, hasFilter ? '▼' : '▾');
+        th.appendChild(fbtn);
+      }
+    }
+
+    if (!col.frozen) {
+      th.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', col.id);
+        e.dataTransfer.effectAllowed = 'move';
+        th.classList.add('dragging');
+      });
+      th.addEventListener('dragend', () => th.classList.remove('dragging'));
+      th.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        th.classList.add('drag-over');
+      });
+      th.addEventListener('dragleave', () => th.classList.remove('drag-over'));
+      th.addEventListener('drop', (e) => {
+        e.preventDefault();
+        th.classList.remove('drag-over');
+        const fromId = e.dataTransfer.getData('text/plain');
+        if (fromId && fromId !== col.id) reorderColumn(fromId, col.id);
+      });
+    }
+    headerRow.appendChild(th);
+  }
+
+  // Body rows
+  const body = document.getElementById('dt-body');
+  body.innerHTML = '';
+  if (!rows.length) {
+    document.getElementById('empty').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('empty').classList.add('hidden');
+
+  for (const c of rows) {
+    const row = el('div', {
+      class: 'dt-row' + (STATE.openId === c._id ? ' selected' : ''),
+      'data-id': c._id,
+      role: 'row',
+      tabindex: '-1', // not in tab order (114 rows would be brutal); use Cmd+K to jump
+      'aria-label': `${c.name}${c.startDate ? ', ' + c.startDate : ''}${c.city ? ' in ' + c.city : ''}`,
+      'aria-selected': STATE.openId === c._id ? 'true' : 'false',
+      onclick: () => openPanel(c._id),
+      onkeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPanel(c._id); }
+      }
+    });
+    for (const col of cols) {
+      const cell = el('div', {
+        class: 'dt-cell'
+          + (col.align === 'right' ? ' align-right' : '')
+          + (col.align === 'center' ? ' align-center' : ''),
+        style: `width: ${getColWidth(col)}px;`,
+        'data-col': col.id,
+        role: 'cell',
+      });
+      const content = renderCellContent(col, c);
+      if (typeof content === 'string') cell.textContent = content;
+      else cell.appendChild(content);
+      row.appendChild(cell);
+    }
+    body.appendChild(row);
+  }
+}
+
+function sortByColumn(col) {
+  const key = col.sortKey || col.id;
+  if (STATE.sort.key === key) STATE.sort.dir = STATE.sort.dir === 'asc' ? 'desc' : 'asc';
+  else { STATE.sort.key = key; STATE.sort.dir = 'asc'; }
+  render();
+}
+
+function reorderColumn(fromId, toId) {
+  const order = [...STATE.columnOrder];
+  const fromIdx = order.indexOf(fromId);
+  if (fromIdx === -1) return;
+  order.splice(fromIdx, 1);
+  const toIdx = order.indexOf(toId);
+  if (toIdx === -1) order.push(fromId);
+  else order.splice(toIdx, 0, fromId);
+  STATE.columnOrder = order;
+  saveColumnConfig();
+  render();
+}
+
+function resetColumns() {
+  STATE.columnOrder = COLUMNS.map(c => c.id);
+  STATE.columnFilters = {};
+  STATE.columnWidths = {};
+  saveColumnConfig();
+  render();
+  toast('COLUMNS RESET');
+}
+
+/* Column resize — drag the right-edge handle on any header cell */
+function startColumnResize(e, col) {
+  e.preventDefault();
+  e.stopPropagation();
+  const handle = e.currentTarget;
+  const th = handle.closest('.dt-th');
+  if (!th) return;
+  const startX = e.clientX;
+  const startWidth = th.getBoundingClientRect().width;
+  const minW = 40;
+  const maxW = 800;
+  const wasDraggable = th.getAttribute('draggable');
+  th.removeAttribute('draggable'); // prevent native column-reorder drag while resizing
+  handle.classList.add('resizing');
+  document.body.classList.add('col-resizing');
+
+  // Cache the matching body cells once so we don't query 100+ times per mousemove.
+  const bodyCells = document.querySelectorAll(`.dt-body .dt-cell[data-col="${col.id}"]`);
+
+  let nextWidth = startWidth;
+  function onMove(ev) {
+    const dx = ev.clientX - startX;
+    nextWidth = Math.max(minW, Math.min(maxW, Math.round(startWidth + dx)));
+    th.style.width = nextWidth + 'px';
+    for (const c of bodyCells) c.style.width = nextWidth + 'px';
+  }
+  function onUp() {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    handle.classList.remove('resizing');
+    document.body.classList.remove('col-resizing');
+    if (wasDraggable) th.setAttribute('draggable', wasDraggable);
+    if (nextWidth !== startWidth) {
+      STATE.columnWidths[col.id] = nextWidth;
+      saveColumnConfig();
+    }
+  }
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+/* ===== ACTIVE FILTER BAR — discoverable additive per-column filters ===== */
+function fmtFilterValue(col, fv) {
+  if (Array.isArray(fv)) return fv.length > 3 ? fv.slice(0, 2).join(', ') + ` +${fv.length - 2}` : fv.join(', ');
+  if (typeof fv === 'string') {
+    if (col.type === 'yesno') return fv === 'yes' ? 'YES' : (fv === 'no' ? 'NO' : fv);
+    return fv;
+  }
+  return String(fv);
+}
+
+function renderFilterBar() {
+  const bar = document.getElementById('filter-bar');
+  if (!bar) return;
+  bar.innerHTML = '';
+
+  bar.appendChild(el('span', { class: 'filter-bar-label' }, 'FILTERS'));
+
+  // + ADD FILTER button — opens column-picker menu
+  const addBtn = el('button', {
+    class: 'filter-add-btn',
+    'aria-haspopup': 'menu',
+    onclick: (e) => { e.stopPropagation(); openAddFilterMenu(e.currentTarget); }
+  }, 'ADD FILTER');
+  bar.appendChild(addBtn);
+
+  // Active chips — one per column with an active filter
+  const activeIds = Object.keys(STATE.columnFilters).filter(id => {
+    const v = STATE.columnFilters[id];
+    return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+  });
+
+  for (const id of activeIds) {
+    const col = COLUMNS.find(c => c.id === id); if (!col) continue;
+    const fv = STATE.columnFilters[id];
+    const chip = el('button', {
+      class: 'filter-chip',
+      title: 'Click to edit · ' + col.label + ': ' + fmtFilterValue(col, fv),
+      'aria-label': `Filter ${col.label} = ${fmtFilterValue(col, fv)}. Click to edit, or use the × to remove.`,
+      onclick: (e) => { e.stopPropagation(); openColumnFilter(col, e.currentTarget); }
+    });
+    chip.appendChild(el('span', { class: 'label' }, col.label.toUpperCase()));
+    chip.appendChild(el('span', { class: 'value' }, fmtFilterValue(col, fv).toUpperCase()));
+    chip.appendChild(el('button', {
+      class: 'filter-chip-remove',
+      'aria-label': `Remove ${col.label} filter`,
+      onclick: (e) => {
+        e.stopPropagation();
+        delete STATE.columnFilters[id];
+        saveColumnConfig();
+        render();
+      }
+    }, '×'));
+    bar.appendChild(chip);
+  }
+
+  if (activeIds.length >= 2) {
+    bar.appendChild(el('button', {
+      class: 'filter-bar-clear',
+      onclick: () => { STATE.columnFilters = {}; saveColumnConfig(); render(); }
+    }, '× CLEAR ALL'));
+  } else if (activeIds.length === 0) {
+    bar.appendChild(el('span', { class: 'filter-bar-empty-hint' }, 'NO COLUMN FILTERS — STACK MULTIPLE TO NARROW RESULTS'));
+  }
+}
+
+function openAddFilterMenu(anchor) {
+  document.querySelectorAll('.filter-add-menu, .col-filter-pop').forEach(m => m.remove());
+
+  const menu = el('div', { class: 'filter-add-menu', role: 'menu' });
+  const rect = anchor.getBoundingClientRect();
+  menu.style.top = (rect.bottom + 4) + 'px';
+  menu.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
+
+  menu.appendChild(el('div', { class: 'filter-add-item-head' }, 'FILTER BY COLUMN'));
+
+  const filterable = COLUMNS.filter(c => c.filterable && c.label);
+  for (const col of filterable) {
+    const isActive = STATE.columnFilters[col.id] !== undefined && STATE.columnFilters[col.id] !== '' && !(Array.isArray(STATE.columnFilters[col.id]) && !STATE.columnFilters[col.id].length);
+    const item = el('div', {
+      class: 'filter-add-item' + (isActive ? ' active' : ''),
+      role: 'menuitem',
+      tabindex: '0',
+      onclick: () => {
+        menu.remove();
+        // Anchor the popover near the add button (column may be scrolled out of view)
+        openColumnFilter(col, anchor);
+      },
+      onkeydown: (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
+      }
+    }, col.label.toUpperCase());
+    menu.appendChild(item);
+  }
+
+  document.body.appendChild(menu);
+  // Focus first item for keyboard users
+  setTimeout(() => { menu.querySelector('.filter-add-item')?.focus(); }, 50);
+
+  setTimeout(() => {
+    function close(e) {
+      if (!menu.contains(e.target) && e.target !== anchor) {
+        menu.remove();
+        document.removeEventListener('mousedown', close);
+        document.removeEventListener('keydown', escClose);
+      }
+    }
+    function escClose(e) { if (e.key === 'Escape') { menu.remove(); document.removeEventListener('mousedown', close); document.removeEventListener('keydown', escClose); anchor.focus(); } }
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escClose);
+  }, 0);
+}
+
+/* Column filter popover */
+function openColumnFilter(col, anchorEl) {
+  document.querySelectorAll('.col-filter-pop').forEach(p => p.remove());
+
+  const pop = el('div', { class: 'col-filter-pop' });
+  const rect = anchorEl.getBoundingClientRect();
+  pop.style.top = (rect.bottom + 4) + 'px';
+  pop.style.left = Math.min(rect.left, window.innerWidth - 300) + 'px';
+
+  const current = STATE.columnFilters[col.id];
+
+  const head = el('div', { class: 'col-filter-head' });
+  head.appendChild(el('span', {}, 'FILTER · ' + col.label.toUpperCase()));
+  head.appendChild(el('button', {
+    style: 'background:transparent; border:none; color:var(--text-3); cursor:pointer; font-size:14px; line-height:1; padding:0;',
+    onclick: () => pop.remove()
+  }, '×'));
+  pop.appendChild(head);
+
+  const setActiveBtn = () => {
+    const fbtn = document.querySelector(`.dt-th[data-col="${col.id}"] .th-filter`);
+    if (fbtn) {
+      const has = !!STATE.columnFilters[col.id];
+      fbtn.classList.toggle('active', has);
+      fbtn.textContent = has ? '▼' : '▾';
+    }
+  };
+
+  if (col.type === 'text') {
+    const input = el('input', {
+      type: 'text', class: 'col-filter-input',
+      placeholder: 'CONTAINS…',
+      value: current || '',
+      oninput: e => {
+        const v = e.target.value;
+        if (v) STATE.columnFilters[col.id] = v;
+        else delete STATE.columnFilters[col.id];
+        saveColumnConfig(); render(); setActiveBtn();
+      }
+    });
+    pop.appendChild(input);
+    setTimeout(() => input.focus(), 50);
+  } else if (col.type === 'select' || col.type === 'bd') {
+    let values;
+    if (col.id === 'bdStatus') values = ['interested','tracking','registered','attending','attended','passed'];
+    else values = [...new Set(STATE.conferences.map(c => c[col.id]).filter(Boolean))].sort();
+
+    const selected = new Set(Array.isArray(current) ? current : []);
+    const list = el('div', { class: 'col-filter-list' });
+    for (const v of values) {
+      const item = el('label', { class: 'col-filter-item' });
+      const cb = el('input', { type: 'checkbox' });
+      cb.checked = selected.has(v);
+      cb.addEventListener('change', () => {
+        if (cb.checked) selected.add(v); else selected.delete(v);
+        if (selected.size) STATE.columnFilters[col.id] = [...selected];
+        else delete STATE.columnFilters[col.id];
+        saveColumnConfig(); render(); setActiveBtn();
+      });
+      item.appendChild(cb);
+      item.appendChild(el('span', {}, String(v).toUpperCase()));
+      list.appendChild(item);
+    }
+    pop.appendChild(list);
+  } else if (col.type === 'yesno') {
+    const opts = [['', 'ANY'], ['Yes', 'YES'], ['No', 'NO']];
+    for (const [v, l] of opts) {
+      const btn = el('button', {
+        class: 'col-filter-radio' + (current === v || (!current && v === '') ? ' active' : ''),
+        onclick: () => {
+          if (v === '') delete STATE.columnFilters[col.id];
+          else STATE.columnFilters[col.id] = v;
+          saveColumnConfig(); render(); setActiveBtn(); pop.remove();
+        }
+      }, l);
+      pop.appendChild(btn);
+    }
+  }
+
+  if (current && col.type !== 'yesno') {
+    pop.appendChild(el('button', { class: 'col-filter-clear', onclick: () => {
+      delete STATE.columnFilters[col.id]; saveColumnConfig(); render(); setActiveBtn(); pop.remove();
+    }}, 'CLEAR'));
+  }
+
+  document.body.appendChild(pop);
+
+  setTimeout(() => {
+    const closeHandler = (e) => {
+      if (!pop.contains(e.target) && e.target !== anchorEl && !anchorEl.contains(e.target)) {
+        pop.remove();
+        document.removeEventListener('click', closeHandler);
+      }
+    };
+    document.addEventListener('click', closeHandler);
+  }, 0);
+}
+
+/* Sync horizontal scroll between sticky header and body */
+function setupScrollSync() {
+  const header = document.getElementById('dt-header');
+  const body = document.getElementById('dt-body');
+  let syncing = false;
+  body.addEventListener('scroll', () => {
+    if (syncing) return;
+    syncing = true;
+    header.scrollLeft = body.scrollLeft;
+    requestAnimationFrame(() => syncing = false);
+  });
+  header.addEventListener('scroll', () => {
+    if (syncing) return;
+    syncing = true;
+    body.scrollLeft = header.scrollLeft;
+    requestAnimationFrame(() => syncing = false);
+  });
+}
+
+function renderTimelineCard(c) {
+  const card = el('div', { class: 'event-card' + (STATE.openId === c._id ? ' selected' : ''),
+    onclick: () => openPanel(c._id) });
+  const top = el('div', { class: 'event-card-top' });
+  // date format: "MAY 09 → 12" or "MAY 09"
+  let dateStr = '—';
+  if (c.startDate && c.startDate !== 'TBD') {
+    const m = MONTH_SHORT[c.month] || c.month?.slice(0,3).toUpperCase() || '';
+    const sd = (c.startDate.match(/\d+/) || [''])[0].padStart(2, '0');
+    const ed = (c.endDate || '').match(/\d+/) ? (c.endDate.match(/\d+/)[0]).padStart(2, '0') : null;
+    dateStr = `${m} ${sd}` + (ed && ed !== sd ? ` → ${ed}` : '');
+  }
+  top.appendChild(el('span', { class: 'event-card-date' }, dateStr));
+  top.appendChild(el('span', { class: 'event-card-symbol' }, c.symbol || ''));
+  card.appendChild(top);
+
+  const nameRow = el('div', { class: 'event-card-name' });
+  if (c._custom) nameRow.appendChild(el('span', { style: 'color:var(--cyan); margin-right:4px;' }, '◆'));
+  else if (c._edited) nameRow.appendChild(el('span', { style: 'color:var(--orange); margin-right:4px;' }, '●'));
+  nameRow.appendChild(el('span', {}, c.name.toUpperCase()));
+  card.appendChild(nameRow);
+
+  const loc = c.city ? c.city + (c.country && c.city.toLowerCase() !== c.country.toLowerCase() ? ', ' + c.country : '') : (c.country || 'TBD');
+  card.appendChild(el('div', { class: 'event-card-loc' }, loc.toUpperCase()));
+
+  const foot = el('div', { class: 'event-card-foot' });
+  foot.appendChild(statusTag(c.status));
+  if (c.category) foot.appendChild(makePill(c.category, getCategoryColor(c.category)));
+  if (c.bdStatus) foot.appendChild(bdPill(c));
+  const cn = bdContactsCount(c);
+  if (cn) foot.appendChild(el('span', { style: 'color:var(--green); font-size:10px; letter-spacing:0.06em;' }, '[' + cn + ' KNOWN]'));
+  if (foot.children.length) card.appendChild(foot);
+
+  return card;
+}
+
+function renderTimeline(rows) {
+  const root = document.getElementById('timeline');
+  root.innerHTML = '';
+  const groups = new Map();
+  const tbdGroup = []; const futureGroup = [];
+  for (const c of rows) {
+    if (c.status === 'TBD' || !c.month || c.month === 'TBD') { tbdGroup.push(c); continue; }
+    if (c.status === 'Future 2027') { futureGroup.push(c); continue; }
+    const key = c.month;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  const monthsOrdered = MONTH_NAMES.filter(m => groups.has(m));
+  let idx = 1;
+  for (const m of monthsOrdered) {
+    const list = groups.get(m);
+    const monthDiv = el('div', { class: 'timeline-month' });
+    const head = el('div', { class: 'timeline-month-header' });
+    head.appendChild(el('span', { class: 'num' }, '// ' + String(idx).padStart(2,'0')));
+    head.appendChild(el('span', { class: 'name' }, m + ' 2026'));
+    head.appendChild(el('span', { class: 'meta' }, ['EVENTS ', el('span', { class: 'count' }, String(list.length).padStart(2,'0'))]));
+    monthDiv.appendChild(head);
+    const grid = el('div', { class: 'timeline-grid' });
+    for (const c of list) grid.appendChild(renderTimelineCard(c));
+    monthDiv.appendChild(grid);
+    root.appendChild(monthDiv);
+    idx++;
+  }
+  if (futureGroup.length) {
+    const monthDiv = el('div', { class: 'timeline-month' });
+    const head = el('div', { class: 'timeline-month-header' });
+    head.appendChild(el('span', { class: 'num' }, '// ∞'));
+    head.appendChild(el('span', { class: 'name' }, '2027+'));
+    head.appendChild(el('span', { class: 'meta' }, ['EVENTS ', el('span', { class: 'count' }, String(futureGroup.length).padStart(2,'0'))]));
+    monthDiv.appendChild(head);
+    const grid = el('div', { class: 'timeline-grid' });
+    for (const c of futureGroup) grid.appendChild(renderTimelineCard(c));
+    monthDiv.appendChild(grid);
+    root.appendChild(monthDiv);
+  }
+  if (tbdGroup.length) {
+    const monthDiv = el('div', { class: 'timeline-month' });
+    const head = el('div', { class: 'timeline-month-header' });
+    head.appendChild(el('span', { class: 'num' }, '// TBD'));
+    head.appendChild(el('span', { class: 'name' }, 'DATES PENDING'));
+    head.appendChild(el('span', { class: 'meta' }, ['EVENTS ', el('span', { class: 'count' }, String(tbdGroup.length).padStart(2,'0'))]));
+    monthDiv.appendChild(head);
+    const grid = el('div', { class: 'timeline-grid' });
+    for (const c of tbdGroup) grid.appendChild(renderTimelineCard(c));
+    monthDiv.appendChild(grid);
+    root.appendChild(monthDiv);
+  }
+  if (!rows.length) {
+    const empty = el('div', { class: 'empty' }, [
+      el('div', { class: 'glyph' }, '[ NULL ]'),
+      el('h3', {}, 'NO RESULTS'),
+      el('p', {}, 'Try clearing filters or modify your query')
+    ]);
+    root.appendChild(empty);
+  }
+}
+
+function render() {
+  const all = STATE.conferences;
+  const total = all.length;
+  const upcoming = all.filter(c => c.status === 'Upcoming').length;
+  const tracked = all.filter(c => c.bdStatus).length;
+  const going = all.filter(c => c.bdStatus === 'attending' || c.bdStatus === 'registered').length;
+  // Category-based counts (tolerant of new user-created categories that contain these substrings)
+  const btcOnly = all.filter(c => /bitcoin/i.test(c.category || '')).length;
+  const mining  = all.filter(c => /mining/i.test(c.category || '')).length;
+  const knownContacts = all.reduce((s,c) => s + bdContactsCount(c), 0);
+  const pct = (n) => total ? (n / total * 100).toFixed(1) + '%' : '—';
+
+  const stats = [
+    { label: 'TOTAL', value: total, delta: total ? '100.0%' : '—' },
+    { label: 'UPCOMING', value: upcoming, color: 'up', delta: pct(upcoming) },
+    { label: 'BTC-ONLY', value: btcOnly, color: 'orange', delta: pct(btcOnly) },
+    { label: 'MINING', value: mining, color: 'warn', delta: pct(mining) },
+    { label: 'TRACKED', value: tracked, color: tracked ? 'up' : '', delta: tracked ? 'ON RADAR' : 'NONE' },
+    { label: 'GOING', value: going, color: going ? 'up' : '', delta: going ? 'CONFIRMED' : '—' },
+    { label: 'CONTACTS', value: knownContacts, delta: knownContacts ? 'KNOWN' : 'NONE' },
+  ];
+  const statsRoot = document.getElementById('stats');
+  statsRoot.innerHTML = '';
+  for (const s of stats) {
+    statsRoot.appendChild(el('div', { class: 'stat' }, [
+      el('div', { class: 'stat-label' }, s.label),
+      el('div', { class: 'stat-value' + (s.color ? ' ' + s.color : '') }, String(s.value).padStart(3, '0')),
+      el('div', { class: 'stat-delta' }, s.delta || ''),
+    ]));
+  }
+
+  // status pills
+  const pillRoot = document.getElementById('status-pills');
+  pillRoot.innerHTML = '';
+  const statuses = [
+    { val: '', label: 'ALL' },
+    { val: 'Upcoming', label: 'UPCOMING' },
+    { val: 'TBD', label: 'TBD' },
+    { val: 'Past', label: 'PAST' },
+    { val: 'Future 2027', label: '2027' },
+  ];
+  for (const s of statuses) {
+    const count = s.val === '' ? all.length : all.filter(c => c.status === s.val).length;
+    const pill = el('button', {
+      class: 'pill' + (STATE.filters.status === s.val ? ' active' : ''),
+      onclick: () => { STATE.filters.status = s.val; render(); }
+    }, [el('span', {}, s.label), el('span', { class: 'pill-count' }, '[' + count + ']')]);
+    pillRoot.appendChild(pill);
+  }
+
+  // selects
+  populateSelect('filter-region', uniqValues('region'), STATE.filters.region, 'REGION · ALL');
+  populateSelect('filter-country', uniqValues('country'), STATE.filters.country, 'COUNTRY · ALL');
+  populateSelect('filter-type', uniqValues('type'), STATE.filters.type, 'TYPE · ALL');
+  document.getElementById('filter-bd').value = STATE.filters.bd;
+
+  // toggles
+  setToggle('toggle-priority', STATE.filters.priorityOnly);
+
+  // view toggle
+  document.querySelectorAll('#view-toggle button').forEach(b => b.classList.toggle('active', b.dataset.view === STATE.view));
+
+  // result label + count
+  const labels = { '': 'ALL', 'Upcoming': 'UPCOMING', 'TBD': 'TBD', 'Past': 'PAST', 'Future 2027': '2027+' };
+  document.getElementById('result-label').textContent = labels[STATE.filters.status] || 'CONFERENCES';
+
+  // sort info text
+  const sortKeys = { startSort: 'START', endSort: 'END', name: 'NAME', city: 'LOC', region: 'REGION', type: 'TYPE', status: 'STATUS', bdStatus: 'BD', contactsCount: 'CONTACTS', daysUntil: 'DAYS', symbol: 'SYMBOL', website: 'WEBSITE' };
+  document.getElementById('sort-info').textContent = 'SORT BY ' + (sortKeys[STATE.sort.key] || 'DATE') + ' ' + (STATE.sort.dir === 'asc' ? '▲' : '▼');
+
+  // active per-column filter bar
+  renderFilterBar();
+
+  // body
+  const rows = applyFilters();
+  document.getElementById('result-count').textContent = '[' + String(rows.length).padStart(3,'0') + ' / ' + String(all.length).padStart(3,'0') + ']';
+
+  if (STATE.view === 'table') {
+    document.getElementById('view-table').classList.remove('hidden');
+    document.getElementById('view-timeline').classList.add('hidden');
+    renderTableGrid(rows);
+  } else {
+    document.getElementById('view-table').classList.add('hidden');
+    document.getElementById('view-timeline').classList.remove('hidden');
+    renderTimeline(rows);
+  }
+
+  if (STATE.openId) renderPanel();
+}
+
+function uniqValues(field) {
+  const set = new Set();
+  for (const c of STATE.conferences) if (c[field]) set.add(c[field]);
+  return [...set].sort();
+}
+function populateSelect(id, values, current, placeholder) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = '';
+  sel.appendChild(el('option', { value: '' }, placeholder));
+  for (const v of values) sel.appendChild(el('option', { value: v }, v.toUpperCase()));
+  sel.value = current || '';
+}
+function setToggle(id, on) {
+  const elx = document.getElementById(id);
+  elx.classList.toggle('on', on);
+  elx.querySelector('input').checked = on;
+}
+
+/* ---- Side panel ---- */
+function openPanel(id) {
+  STATE.openId = id;
+  STATE.openTab = 'overview';
+  STATE.editing = false; // always start in view mode
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('panel').setAttribute('aria-hidden', 'false');
+  render();
+}
+function closePanel() {
+  STATE.openId = null;
+  STATE.editing = false;
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('panel').setAttribute('aria-hidden', 'true');
+  render();
+}
+function togglePanelEdit() {
+  // If exiting edit mode, blur the focused field first so any pending change saves
+  if (STATE.editing) {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+  }
+  STATE.editing = !STATE.editing;
+  render();
+  if (STATE.editing) toast('EDIT MODE');
+  else toast('CHANGES SAVED');
+}
+function lockPanelInputs() {
+  const panel = document.getElementById('panel');
+  panel.querySelectorAll('input, textarea').forEach(el => { el.readOnly = true; });
+  panel.querySelectorAll('select').forEach(el => { el.disabled = true; });
+}
+function unlockPanelInputs() {
+  const panel = document.getElementById('panel');
+  panel.querySelectorAll('input, textarea').forEach(el => { el.readOnly = false; });
+  panel.querySelectorAll('select').forEach(el => { el.disabled = false; });
+}
+
+function renderPanel() {
+  const c = getConference(STATE.openId);
+  if (!c) { closePanel(); return; }
+
+  document.getElementById('p-symbol').textContent = c.symbol || '—';
+  const ti = document.getElementById('p-title-input');
+  if (document.activeElement !== ti) ti.value = c.name;
+  ti.onblur = () => { const v = ti.value.trim(); if (v && v !== c.name) updateConference(c._id, { name: v }); };
+  ti.onkeydown = (e) => { if (e.key === 'Enter') ti.blur(); };
+
+  const meta = document.getElementById('p-meta');
+  meta.innerHTML = '';
+  meta.appendChild(statusTag(c.status));
+  if (c.category) meta.appendChild(makePill(c.category, getCategoryColor(c.category)));
+  if (c.region) meta.appendChild(el('span', { class: 'bd-pill empty', style: 'color:var(--text-3); border-color:var(--border-2);' }, c.region.toUpperCase()));
+  if (c.bdStatus) meta.appendChild(bdPill(c));
+  if (c._custom) meta.appendChild(el('span', { class: 'bd-pill', style: 'color:var(--cyan); border-color:var(--cyan);' }, 'CUSTOM'));
+  const dn = daysUntil(c);
+  if (dn != null) {
+    const tag = el('span', { class: 'bd-pill', style: 'border-color:' + (dn >= 0 ? 'var(--green)' : 'var(--text-3)') + '; color:' + (dn >= 0 ? 'var(--green)' : 'var(--text-3)') + ';' },
+      (dn >= 0 ? 'T+' : 'T-') + String(Math.abs(dn)).padStart(3,'0') + ' DAYS');
+    meta.appendChild(tag);
+  }
+
+  const wl = document.getElementById('p-website-link');
+  if (c.website) { wl.href = c.website; wl.classList.remove('hidden'); }
+  else wl.classList.add('hidden');
+
+  const peopleNum = (c.speakers||[]).length + (c.organizers||[]).length;
+  document.getElementById('p-tab-people-num').textContent = '[' + String(peopleNum).padStart(2,'0') + ']';
+
+  document.querySelectorAll('.panel-tab').forEach(t => {
+    const isActive = t.dataset.tab === STATE.openTab;
+    t.classList.toggle('active', isActive);
+    t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  // EDIT / SAVE button state
+  const editBtn = document.getElementById('p-edit-toggle');
+  if (editBtn) {
+    if (STATE.editing) {
+      editBtn.textContent = '✓ SAVE';
+      editBtn.classList.remove('is-edit');
+      editBtn.classList.add('is-save');
+      editBtn.title = 'Exit edit mode (E)';
+    } else {
+      editBtn.textContent = 'EDIT';
+      editBtn.classList.remove('is-save');
+      editBtn.classList.add('is-edit');
+      editBtn.title = 'Enter edit mode (E)';
+    }
+  }
+
+  const body = document.getElementById('p-body');
+  body.innerHTML = '';
+  if (STATE.openTab === 'overview') renderTabOverview(body, c);
+  else if (STATE.openTab === 'people') renderTabPeople(body, c);
+  else if (STATE.openTab === 'details') renderTabDetails(body, c);
+
+  // Apply view/edit mode to the whole panel
+  const panel = document.getElementById('panel');
+  panel.classList.toggle('viewing', !STATE.editing);
+  panel.classList.toggle('editing', STATE.editing);
+  if (STATE.editing) unlockPanelInputs(); else lockPanelInputs();
+}
+
+function renderTabOverview(body, c) {
+  // KEY:VALUE info block — every value is inline-editable
+  const info = el('div', { class: 'panel-section' });
+  info.appendChild(el('h3', {}, 'EVENT_INFO'));
+  const kv = el('div', { class: 'kv-grid' });
+
+  const addEditRow = (k, value, onSave, opts) => {
+    opts = opts || {};
+    kv.appendChild(el('div', { class: 'k' }, k));
+    const vWrap = el('div', { class: 'v editable' });
+    const inp = el('input', {
+      type: 'text', class: 'kv-edit' + (opts.muted ? ' muted' : ''),
+      value: value || '',
+      placeholder: opts.placeholder || '—',
+      title: 'Click to edit',
+    });
+    let last = value || '';
+    inp.addEventListener('blur', () => { if (inp.value !== last) { last = inp.value; onSave(inp.value); } });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = last; inp.blur(); } });
+    vWrap.appendChild(inp);
+    kv.appendChild(vWrap);
+  };
+
+  const addEditSelectRow = (k, value, options, onSave) => {
+    kv.appendChild(el('div', { class: 'k' }, k));
+    const vWrap = el('div', { class: 'v editable' });
+    const sel = el('select', { class: 'kv-edit', onchange: () => onSave(sel.value) });
+    for (const [v, l] of options) {
+      const opt = el('option', { value: v }, l);
+      if (v === (value || '')) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    vWrap.appendChild(sel);
+    kv.appendChild(vWrap);
+  };
+
+  // Symbol — auto-derived but user can override
+  addEditRow('SYMBOL', c.symbol || '', v => updateConference(c._id, { symbol: v.toUpperCase() }));
+
+  // Dates: edit start/end inline
+  addEditRow('START', c.startDate || '', v => updateConference(c._id, { startDate: v.toUpperCase() }), { placeholder: 'e.g. JUN 15' });
+  addEditRow('END',   c.endDate   || '', v => updateConference(c._id, { endDate:   v.toUpperCase() }), { placeholder: 'e.g. JUN 17' });
+
+  // City / Country / Region — region uses Notion-style picker
+  addEditRow('CITY',    c.city    || '', v => updateConference(c._id, { city:    v }));
+  addEditRow('COUNTRY', c.country || '', v => updateConference(c._id, { country: v }));
+
+  // REGION — picker
+  kv.appendChild(el('div', { class: 'k' }, 'REGION'));
+  const regionWrap = el('div', { class: 'v editable' });
+  regionWrap.appendChild(makeNotionPicker(c.region || '', getAllRegions, v => updateConference(c._id, { region: v }), {
+    placeholder: 'PICK REGION…', allowCreate: true, colorFn: () => 'var(--text-3)'
+  }));
+  kv.appendChild(regionWrap);
+
+  // Type & status
+  addEditRow('TYPE', c.type || '', v => updateConference(c._id, { type: v }));
+  addEditSelectRow('STATUS', c.status || '',
+    [['','—'],['Upcoming','UPCOMING'],['Past','PAST'],['TBD','TBD'],['Future 2027','FUTURE 2027']],
+    v => updateConference(c._id, { status: v }));
+
+  // CATEGORY — single Notion-style picker (replaces BTC-ONLY + MINING)
+  kv.appendChild(el('div', { class: 'k' }, 'CATEGORY'));
+  const catWrap = el('div', { class: 'v editable' });
+  catWrap.appendChild(makeNotionPicker(c.category || '', getAllCategories, v => updateConference(c._id, { category: v }), {
+    placeholder: 'PICK OR ADD CATEGORY…', allowCreate: true, colorFn: getCategoryColor
+  }));
+  kv.appendChild(catWrap);
+
+  addEditRow('VERIFIED', c.verified || '', v => updateConference(c._id, { verified: v }), { muted: true });
+
+  // Website — also clickable above
+  addEditRow('WEBSITE', c.website || '', v => updateConference(c._id, { website: v }), { placeholder: 'https://…' });
+
+  info.appendChild(kv);
+
+  if (c.website) {
+    const linkRow = el('div', { class: 'notes-block', style: 'border-left-color: var(--cyan); padding: 6px 12px;' });
+    linkRow.appendChild(el('a', { href: c.website, target: '_blank', class: 'inline-link', style: 'margin:0; color:var(--cyan);' }, '↗ ' + prettyDomain(c.website)));
+    info.appendChild(linkRow);
+  }
+
+  // Notes editable
+  info.appendChild(makeTextField('NOTES', c.notes || '', 'Anything worth remembering…', v => updateConference(c._id, { notes: v })));
+  body.appendChild(info);
+
+  // BD Tracking
+  const bd = el('div', { class: 'panel-section' });
+  bd.appendChild(el('h3', {}, 'BD_TRACKING'));
+  const r1 = el('div', { class: 'field-row' });
+  r1.appendChild(makeSelectField('BD STATUS', c.bdStatus || '', [
+    ['', '—'], ['interested','INTERESTED'], ['tracking','TRACKING'],
+    ['registered','REGISTERED'], ['attending','ATTENDING'],
+    ['attended','ATTENDED'], ['passed','PASSED']
+  ], v => updateConference(c._id, { bdStatus: v })));
+  r1.appendChild(makeSelectField('PRIORITY', c.priority || '', [
+    ['', '—'], ['high','HIGH'], ['medium','MEDIUM'], ['low','LOW']
+  ], v => updateConference(c._id, { priority: v })));
+  bd.appendChild(r1);
+  bd.appendChild(makeTextField('OUR CONTACTS', c.ourContacts || '', 'Names from your network attending or speaking…', v => updateConference(c._id, { ourContacts: v })));
+  bd.appendChild(makeTextField('INTERNAL NOTES', c.internalNotes || '', 'Strategy, side meetings, deals…', v => updateConference(c._id, { internalNotes: v })));
+
+  const actWrap = el('div', { class: 'field' });
+  actWrap.appendChild(el('label', { class: 'field-label' }, 'ACTION ITEMS'));
+  const actList = el('div', { class: 'action-list' });
+  const actions = c.actions || [];
+  actions.forEach((a, idx) => {
+    actList.appendChild(makeActionRow(a, (patch) => {
+      const next = [...actions]; next[idx] = { ...a, ...patch };
+      updateConference(c._id, { actions: next });
+    }, () => {
+      const next = actions.filter((_, i) => i !== idx);
+      updateConference(c._id, { actions: next });
+    }));
+  });
+  actWrap.appendChild(actList);
+  actWrap.appendChild(el('button', { class: 'add-row-btn', onclick: () => updateConference(c._id, { actions: [...actions, { text: '', done: false }] }) }, 'ADD ACTION ITEM'));
+  bd.appendChild(actWrap);
+  body.appendChild(bd);
+}
+
+function renderTabPeople(body, c) {
+  const speakers = c.speakers || [];
+  const organizers = c.organizers || [];
+
+  // Empty-state hint when nothing's been added yet AND we're in view mode
+  if (!speakers.length && !organizers.length && !STATE.editing) {
+    const empty = el('div', { class: 'panel-section', style: 'text-align:center; padding: 40px 20px;' });
+    empty.appendChild(el('div', { style: 'font-size: 32px; color: var(--text-4); margin-bottom: 12px;', 'aria-hidden': 'true' }, '◇'));
+    empty.appendChild(el('h3', { style: 'justify-content:center; margin-bottom: 6px;' }, 'NO PEOPLE YET'));
+    empty.appendChild(el('p', { style: 'color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 16px;' },
+      'Track speakers and organizers to know who you might meet'));
+    const cta = el('button', { class: 'fkey-btn primary', onclick: () => { STATE.editing = true; render(); } });
+    cta.appendChild(el('span', { class: 'fkey' }, '[E]'));
+    cta.appendChild(document.createTextNode(' ENTER EDIT MODE'));
+    empty.appendChild(cta);
+    body.appendChild(empty);
+    return;
+  }
+
+  const sp = el('div', { class: 'panel-section' });
+  sp.appendChild(el('h3', {}, ['SPEAKERS', el('span', { class: 'badge' }, '[' + String(speakers.length).padStart(2,'0') + ']')]));
+  const spList = el('div', { class: 'people-list' });
+  speakers.forEach((s, idx) => {
+    spList.appendChild(makePersonRow(s, (patch) => {
+      const next = [...speakers]; next[idx] = { ...s, ...patch };
+      updateConference(c._id, { speakers: next });
+    }, () => {
+      const next = speakers.filter((_, i) => i !== idx);
+      updateConference(c._id, { speakers: next });
+    }));
+  });
+  sp.appendChild(spList);
+  sp.appendChild(el('button', { class: 'add-row-btn', onclick: () => updateConference(c._id, { speakers: [...speakers, { name: '', company: '', contactKnown: false }] }) }, 'ADD SPEAKER'));
+  body.appendChild(sp);
+
+  const og = el('div', { class: 'panel-section' });
+  og.appendChild(el('h3', {}, ['ORGANIZERS', el('span', { class: 'badge' }, '[' + String(organizers.length).padStart(2,'0') + ']')]));
+  const ogList = el('div', { class: 'people-list' });
+  organizers.forEach((o, idx) => {
+    ogList.appendChild(makePersonRow(o, (patch) => {
+      const next = [...organizers]; next[idx] = { ...o, ...patch };
+      updateConference(c._id, { organizers: next });
+    }, () => {
+      const next = organizers.filter((_, i) => i !== idx);
+      updateConference(c._id, { organizers: next });
+    }));
+  });
+  og.appendChild(ogList);
+  og.appendChild(el('button', { class: 'add-row-btn', onclick: () => updateConference(c._id, { organizers: [...organizers, { name: '', company: '', contactKnown: false }] }) }, 'ADD ORGANIZER'));
+  body.appendChild(og);
+}
+
+function renderTabDetails(body, c) {
+  const det = el('div', { class: 'panel-section' });
+  det.appendChild(el('h3', {}, 'CONFERENCE_DETAILS'));
+
+  const r1 = el('div', { class: 'field-row' });
+  r1.appendChild(makeInputField('START DATE', c.startDate || '', v => updateConference(c._id, { startDate: v }), 'e.g. JUNE 15'));
+  r1.appendChild(makeInputField('END DATE', c.endDate || '', v => updateConference(c._id, { endDate: v }), 'e.g. JUNE 17'));
+  det.appendChild(r1);
+
+  const r2 = el('div', { class: 'field-row' });
+  r2.appendChild(makeInputField('MONTH', c.month || '', v => updateConference(c._id, { month: v })));
+  r2.appendChild(makeInputField('QUARTER', c.quarter || '', v => updateConference(c._id, { quarter: v })));
+  det.appendChild(r2);
+
+  const r3 = el('div', { class: 'field-row' });
+  r3.appendChild(makeInputField('CITY', c.city || '', v => updateConference(c._id, { city: v })));
+  r3.appendChild(makeInputField('COUNTRY', c.country || '', v => updateConference(c._id, { country: v })));
+  det.appendChild(r3);
+
+  const r4 = el('div', { class: 'field-row' });
+  r4.appendChild(makePickerField('REGION', c.region || '', getAllRegions,
+    v => updateConference(c._id, { region: v }),
+    { placeholder: 'PICK REGION…', colorFn: () => 'var(--text-3)' }));
+  r4.appendChild(makeInputField('TYPE', c.type || '', v => updateConference(c._id, { type: v })));
+  det.appendChild(r4);
+
+  const r5 = el('div', { class: 'field-row' });
+  r5.appendChild(makePickerField('CATEGORY', c.category || '', getAllCategories,
+    v => updateConference(c._id, { category: v }),
+    { placeholder: 'PICK OR ADD CATEGORY…', colorFn: getCategoryColor }));
+  r5.appendChild(el('div')); // empty cell to keep grid balanced
+  det.appendChild(r5);
+
+  const r6 = el('div', { class: 'field-row' });
+  r6.appendChild(makeSelectField('STATUS', c.status || '', [['','—'],['Upcoming','UPCOMING'],['Past','PAST'],['TBD','TBD'],['Future 2027','FUTURE 2027']], v => updateConference(c._id, { status: v })));
+  r6.appendChild(makeInputField('VERIFIED', c.verified || '', v => updateConference(c._id, { verified: v })));
+  det.appendChild(r6);
+
+  det.appendChild(makeInputField('WEBSITE', c.website || '', v => updateConference(c._id, { website: v })));
+  det.appendChild(makeTextField('NOTES', c.notes || '', '', v => updateConference(c._id, { notes: v })));
+  body.appendChild(det);
+
+  const danger = el('div', { class: 'panel-section' });
+  danger.appendChild(el('button', {
+    class: 'danger-btn',
+    onclick: () => { if (confirm(`REMOVE "${c.name}" FROM TRACKER?\n\nThis hides it locally — base seed data is preserved.`)) deleteConference(c._id); }
+  }, 'REMOVE FROM TRACKER'));
+  body.appendChild(danger);
+}
+
+function makeInputField(label, value, onSave, placeholder) {
+  const w = el('div', { class: 'field' });
+  w.appendChild(el('label', { class: 'field-label' }, label));
+  const input = el('input', { type: 'text', class: 'field-input', value, placeholder: placeholder || '' });
+  let last = value;
+  input.addEventListener('blur', () => { if (input.value !== last) { last = input.value; onSave(input.value); } });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  w.appendChild(input);
+  return w;
+}
+function makeTextField(label, value, placeholder, onSave) {
+  const w = el('div', { class: 'field' });
+  w.appendChild(el('label', { class: 'field-label' }, label));
+  const ta = el('textarea', { class: 'field-textarea', placeholder: placeholder || '' });
+  ta.value = value;
+  let last = value;
+  ta.addEventListener('blur', () => { if (ta.value !== last) { last = ta.value; onSave(ta.value); } });
+  w.appendChild(ta);
+  return w;
+}
+function makePickerField(label, value, getOptions, onSave, opts) {
+  const w = el('div', { class: 'field' });
+  w.appendChild(el('label', { class: 'field-label' }, label));
+  w.appendChild(makeNotionPicker(value, getOptions, onSave, opts));
+  return w;
+}
+function makeSelectField(label, value, options, onSave) {
+  const w = el('div', { class: 'field' });
+  w.appendChild(el('label', { class: 'field-label' }, label));
+  const sel = el('select', { class: 'field-select', onchange: () => onSave(sel.value) });
+  for (const [v, l] of options) {
+    const opt = el('option', { value: v }, l);
+    if (v === value) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  w.appendChild(sel);
+  return w;
+}
+function makePersonRow(p, onPatch, onRemove) {
+  const row = el('div', { class: 'person' });
+  const ni = el('input', { type: 'text', placeholder: 'NAME', value: p.name || '' });
+  const ci = el('input', { type: 'text', placeholder: 'COMPANY / ROLE', value: p.company || '' });
+  ni.addEventListener('blur', () => onPatch({ name: ni.value }));
+  ci.addEventListener('blur', () => onPatch({ company: ci.value }));
+  const known = el('button', { class: 'known-toggle' + (p.contactKnown ? ' on' : ''),
+    title: 'Toggle: do we have a contact?',
+    onclick: () => onPatch({ contactKnown: !p.contactKnown })
+  }, p.contactKnown ? 'KNOWN' : 'UNKNOWN');
+  const rm = el('button', { class: 'row-remove', title: 'Remove', onclick: onRemove }, '×');
+  row.appendChild(ni); row.appendChild(ci); row.appendChild(known); row.appendChild(rm);
+  return row;
+}
+function makeActionRow(a, onPatch, onRemove) {
+  const row = el('div', { class: 'action-item' + (a.done ? ' done' : '') });
+  const cb = el('input', { type: 'checkbox' }); cb.checked = !!a.done;
+  cb.addEventListener('change', () => onPatch({ done: cb.checked }));
+  const t = el('input', { type: 'text', placeholder: 'ACTION ITEM…', value: a.text || '' });
+  t.addEventListener('blur', () => onPatch({ text: t.value }));
+  const rm = el('button', { class: 'row-remove', title: 'Remove', onclick: onRemove }, '×');
+  row.appendChild(cb); row.appendChild(t); row.appendChild(rm);
+  return row;
+}
+
+/* Toast */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* CSV import/export */
+function exportCSV() {
+  const cols = [...SEED_HEADERS, 'Category', 'BD Status','Priority','Our Contacts','Internal Notes','Speakers','Speakers (Known)','Organizers','Organizers (Known)','Action Items','Last Updated'];
+  const lines = [cols.map(csvEscape).join(',')];
+  for (const c of STATE.conferences) {
+    const speakersStr = (c.speakers||[]).map(s => `${s.name||''}${s.company ? ' (' + s.company + ')' : ''}`).filter(Boolean).join(' | ');
+    const speakersKnown = (c.speakers||[]).filter(s => s.contactKnown).map(s => s.name).filter(Boolean).join(' | ');
+    const orgStr = (c.organizers||[]).map(o => `${o.name||''}${o.company ? ' (' + o.company + ')' : ''}`).filter(Boolean).join(' | ');
+    const orgKnown = (c.organizers||[]).filter(o => o.contactKnown).map(o => o.name).filter(Boolean).join(' | ');
+    const actionsStr = (c.actions||[]).map(a => `${a.done ? '[x]' : '[ ]'} ${a.text||''}`).join(' | ');
+    const last = c._updatedAt ? new Date(c._updatedAt).toISOString() : '';
+    const row = [c.name,c.startDate,c.endDate,c.month,c.quarter,c.city,c.country,c.region,c.type,c.btcOnly||'',c.miningFocus||'',c.website,c.status,c.notes,c.verified,
+      c.category||'',
+      c.bdStatus||'',c.priority||'',c.ourContacts||'',c.internalNotes||'',speakersStr,speakersKnown,orgStr,orgKnown,actionsStr,last];
+    lines.push(row.map(csvEscape).join(','));
+  }
+  const csv = lines.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dt = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `Bitcoin_Conferences_Tracker_${dt}.csv`;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 100);
+  toast('CSV EXPORTED');
+}
+function importCSV(text) {
+  const rows = parseCSV(text.trim());
+  if (!rows.length) { toast('EMPTY FILE'); return; }
+  const headers = rows[0];
+  const ov = loadOverlay();
+  let imported = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r || !r.length) continue;
+    const obj = {};
+    headers.forEach((h, idx) => obj[h] = (r[idx] || '').trim());
+    const name = obj['Conference Name'] || obj.name; if (!name) continue;
+    const id = slugifyId(name);
+    const patch = {};
+    for (const h of headers) { const k = FIELD_MAP[h]; if (k) patch[k] = obj[h] || ''; }
+    if (obj['BD Status'] !== undefined) patch.bdStatus = obj['BD Status'];
+    if (obj['Priority'] !== undefined) patch.priority = obj['Priority'];
+    if (obj['Our Contacts'] !== undefined) patch.ourContacts = obj['Our Contacts'];
+    if (obj['Internal Notes'] !== undefined) patch.internalNotes = obj['Internal Notes'];
+    const inBase = STATE.conferences.find(c => c._id === id && !c._custom);
+    if (!inBase) patch._custom = true;
+    ov[id] = { ...(ov[id] || {}), ...patch, _edited: true, _updatedAt: Date.now() };
+    imported++;
+  }
+  saveOverlay(ov);
+  STATE.conferences = mergeOverlay(buildBaseConferences(), loadOverlay());
+  render();
+  toast('IMPORTED ' + imported + ' ROWS');
+}
+
+/* New conference modal */
+function openAddModal() {
+  const body = document.getElementById('modal-body');
+  body.innerHTML = '';
+  const data = { name:'', startDate:'', endDate:'', city:'', country:'', region:'', type:'Conference', category:'Bitcoin-Only', status:'Upcoming', website:'', notes:'' };
+
+  body.appendChild(makeInputField('CONFERENCE NAME *', '', v => data.name = v));
+  body.appendChild(makeInputField('WEBSITE', '', v => data.website = v));
+
+  const r1 = el('div', { class: 'field-row' });
+  r1.appendChild(makeInputField('START DATE', '', v => data.startDate = v, 'e.g. JUNE 15'));
+  r1.appendChild(makeInputField('END DATE', '', v => data.endDate = v, 'e.g. JUNE 17'));
+  body.appendChild(r1);
+
+  const r2 = el('div', { class: 'field-row' });
+  r2.appendChild(makeInputField('CITY', '', v => data.city = v));
+  r2.appendChild(makeInputField('COUNTRY', '', v => data.country = v));
+  body.appendChild(r2);
+
+  const r3 = el('div', { class: 'field-row' });
+  r3.appendChild(makePickerField('REGION', '', getAllRegions, v => data.region = v,
+    { placeholder: 'PICK REGION…', colorFn: () => 'var(--text-3)' }));
+  r3.appendChild(makeInputField('TYPE', 'CONFERENCE', v => data.type = v));
+  body.appendChild(r3);
+
+  const r4 = el('div', { class: 'field-row' });
+  r4.appendChild(makePickerField('CATEGORY', 'Bitcoin-Only', getAllCategories, v => data.category = v,
+    { placeholder: 'PICK OR ADD CATEGORY…', colorFn: getCategoryColor }));
+  r4.appendChild(makeSelectField('STATUS', 'Upcoming', [['Upcoming','UPCOMING'],['TBD','TBD'],['Past','PAST'],['Future 2027','FUTURE 2027']], v => data.status = v));
+  body.appendChild(r4);
+
+  body.appendChild(makeTextField('NOTES', '', '', v => data.notes = v));
+
+  const nameField = body.querySelector('input.field-input');
+  nameField.addEventListener('input', () => data.name = nameField.value);
+
+  document.getElementById('modal').classList.add('open');
+  setTimeout(() => nameField.focus(), 50);
+
+  document.getElementById('modal-save').onclick = () => {
+    if (!data.name.trim()) { nameField.focus(); return; }
+    const id = slugifyId(data.name);
+    const ov = loadOverlay();
+    if (ov[id] || STATE.conferences.find(c => c._id === id)) {
+      if (!confirm('A conference with this name already exists. Update it?')) return;
+    }
+    ov[id] = { ...data, _custom: true, _edited: true, _updatedAt: Date.now() };
+    saveOverlay(ov);
+    STATE.conferences = mergeOverlay(buildBaseConferences(), loadOverlay());
+    closeModal();
+    openPanel(id);
+    toast('CONFERENCE ADDED');
+  };
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+/* Command palette */
+function openCmdK() {
+  document.getElementById('cmdk').classList.add('open');
+  const i = document.getElementById('cmdk-input');
+  i.value = ''; STATE.cmdkActiveIdx = 0; renderCmdK('');
+  setTimeout(() => i.focus(), 50);
+}
+function closeCmdK() { document.getElementById('cmdk').classList.remove('open'); }
+function renderCmdK(query) {
+  const list = document.getElementById('cmdk-list');
+  list.innerHTML = '';
+  const q = query.toLowerCase().trim();
+  const commands = [
+    { label: 'NEW CONFERENCE', glyph: '+', action: () => { closeCmdK(); openAddModal(); }},
+    { label: 'EXPORT CSV', glyph: '↓', action: () => { closeCmdK(); exportCSV(); }},
+    { label: 'IMPORT CSV', glyph: '↑', action: () => { closeCmdK(); document.getElementById('import-file').click(); }},
+    { label: 'SWITCH TO ' + (STATE.view === 'table' ? 'TIMELINE' : 'TABLE'), glyph: '◐', action: () => { closeCmdK(); STATE.view = STATE.view === 'table' ? 'timeline' : 'table'; render(); }},
+    { label: 'RESET ALL FILTERS', glyph: '×', action: () => { closeCmdK(); resetFilters(); }},
+  ].filter(c => !q || c.label.toLowerCase().includes(q));
+
+  if (commands.length) {
+    list.appendChild(el('div', { class: 'cmdk-group-label' }, 'ACTIONS'));
+    commands.forEach(c => {
+      const item = el('div', { class: 'cmdk-item', onclick: c.action });
+      item.appendChild(el('span', { class: 'glyph' }, c.glyph));
+      item.appendChild(el('span', { class: 'name' }, c.label));
+      list.appendChild(item);
+    });
+  }
+
+  let confs;
+  if (q) {
+    confs = STATE.conferences.filter(c => {
+      const blob = [c.name, c.symbol, c.city, c.country, c.region, c.type, c.category].filter(Boolean).join(' ').toLowerCase();
+      return blob.includes(q);
+    });
+  } else {
+    confs = STATE.conferences.filter(c => c.status === 'Upcoming').sort((a,b) => dateSortKey(a) - dateSortKey(b)).slice(0, 8);
+  }
+  confs = confs.slice(0, 20);
+
+  if (confs.length) {
+    list.appendChild(el('div', { class: 'cmdk-group-label' }, q ? `CONFERENCES [${confs.length}]` : 'UPCOMING NEXT'));
+    confs.forEach(c => {
+      const item = el('div', { class: 'cmdk-item', onclick: () => { closeCmdK(); openPanel(c._id); }});
+      item.appendChild(el('span', { class: 'glyph' }, c.symbol ? c.symbol.slice(0,3) : '►'));
+      item.appendChild(el('span', { class: 'name' }, c.name));
+      const meta = el('span', { class: 'meta' }, isoDateOf(c, 'start') + (c.city ? ' · ' + c.city.toUpperCase() : ''));
+      item.appendChild(meta);
+      list.appendChild(item);
+    });
+  }
+  if (!commands.length && !confs.length) list.appendChild(el('div', { class: 'cmdk-empty' }, 'NO MATCHES'));
+  highlightCmdK();
+}
+function highlightCmdK() {
+  const items = document.querySelectorAll('.cmdk-item');
+  items.forEach((it, i) => it.classList.toggle('active', i === STATE.cmdkActiveIdx));
+  if (items[STATE.cmdkActiveIdx]) items[STATE.cmdkActiveIdx].scrollIntoView({ block: 'nearest' });
+}
+
+function resetFilters() {
+  STATE.search = ''; document.getElementById('search').value = '';
+  STATE.filters = { status:'', region:'', country:'', type:'', bd:'', priorityOnly:false };
+  render();
+}
+
+/* Live clock in topbar */
+function updateClock() {
+  const d = new Date();
+  const hh = String(d.getUTCHours()).padStart(2,'0');
+  const mm = String(d.getUTCMinutes()).padStart(2,'0');
+  const ss = String(d.getUTCSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${hh}:${mm}:${ss} UTC`;
+}
+setInterval(updateClock, 1000); updateClock();
+
+/* Wire up */
+document.getElementById('search').addEventListener('input', e => { STATE.search = e.target.value; render(); });
+document.getElementById('filter-region').addEventListener('change', e => { STATE.filters.region = e.target.value; render(); });
+document.getElementById('filter-country').addEventListener('change', e => { STATE.filters.country = e.target.value; render(); });
+document.getElementById('filter-type').addEventListener('change', e => { STATE.filters.type = e.target.value; render(); });
+document.getElementById('filter-bd').addEventListener('change', e => { STATE.filters.bd = e.target.value; render(); });
+document.getElementById('toggle-priority').addEventListener('change', e => { STATE.filters.priorityOnly = e.target.checked; render(); });
+document.getElementById('btn-clear').addEventListener('click', resetFilters);
+document.getElementById('btn-export').addEventListener('click', exportCSV);
+document.getElementById('btn-add').addEventListener('click', openAddModal);
+document.getElementById('btn-cmdk').addEventListener('click', openCmdK);
+document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-file').click());
+document.getElementById('import-file').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => importCSV(r.result);
+  r.readAsText(f); e.target.value = '';
+});
+document.getElementById('p-close').addEventListener('click', closePanel);
+document.getElementById('p-edit-toggle').addEventListener('click', togglePanelEdit);
+document.getElementById('modal-cancel').addEventListener('click', closeModal);
+document.getElementById('modal-cancel-2').addEventListener('click', closeModal);
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.getElementById('cmdk').addEventListener('click', e => { if (e.target.id === 'cmdk') closeCmdK(); });
+document.getElementById('cmdk-input').addEventListener('input', e => { STATE.cmdkActiveIdx = 0; renderCmdK(e.target.value); });
+document.getElementById('cmdk-input').addEventListener('keydown', e => {
+  const items = document.querySelectorAll('.cmdk-item');
+  if (e.key === 'ArrowDown') { e.preventDefault(); STATE.cmdkActiveIdx = Math.min(STATE.cmdkActiveIdx+1, items.length-1); highlightCmdK(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); STATE.cmdkActiveIdx = Math.max(STATE.cmdkActiveIdx-1, 0); highlightCmdK(); }
+  else if (e.key === 'Enter') { e.preventDefault(); items[STATE.cmdkActiveIdx]?.click(); }
+});
+document.querySelectorAll('#view-toggle button').forEach(b => {
+  b.addEventListener('click', () => {
+    STATE.view = b.dataset.view;
+    document.querySelectorAll('#view-toggle button').forEach(btn => {
+      btn.setAttribute('aria-selected', btn.dataset.view === STATE.view ? 'true' : 'false');
+    });
+    render();
+  });
+});
+document.getElementById('btn-reset-cols')?.addEventListener('click', resetColumns);
+document.querySelectorAll('.panel-tab').forEach(t => {
+  t.addEventListener('click', () => { STATE.openTab = t.dataset.tab; renderPanel(); });
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault();
+    if (document.getElementById('cmdk').classList.contains('open')) closeCmdK(); else openCmdK();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (document.getElementById('cmdk').classList.contains('open')) { closeCmdK(); return; }
+    if (document.getElementById('modal').classList.contains('open')) { closeModal(); return; }
+    if (STATE.openId) { closePanel(); return; }
+  }
+  if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault();
+    document.getElementById('search').focus();
+  }
+  // [N] → new conference (only when not typing in an input)
+  if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey
+      && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)
+      && !document.getElementById('modal').classList.contains('open')
+      && !document.getElementById('cmdk').classList.contains('open')) {
+    e.preventDefault();
+    openAddModal();
+  }
+  // [E] → toggle edit mode (only when a panel is open and not typing)
+  if ((e.key === 'e' || e.key === 'E') && !e.metaKey && !e.ctrlKey && !e.altKey
+      && STATE.openId
+      && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)
+      && !document.getElementById('modal').classList.contains('open')
+      && !document.getElementById('cmdk').classList.contains('open')) {
+    e.preventDefault();
+    togglePanelEdit();
+  }
+});
+
+/* Panel resize — drag the left edge of the side panel */
+const PANEL_W_KEY = 'btcConfsTracker.panelWidth.v1';
+function applySavedPanelWidth() {
+  const panel = document.getElementById('panel');
+  const saved = Number(localStorage.getItem(PANEL_W_KEY));
+  if (Number.isFinite(saved) && saved >= 380) {
+    const max = Math.max(380, window.innerWidth - 80);
+    panel.style.width = Math.min(saved, max) + 'px';
+  }
+}
+function setupPanelResize() {
+  const panel = document.getElementById('panel');
+  const handle = document.getElementById('panel-resizer');
+  if (!handle) return;
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = panel.getBoundingClientRect().width;
+    const minW = 380;
+    handle.classList.add('dragging');
+    panel.classList.add('resizing');
+    document.body.classList.add('panel-resizing');
+    let nextW = startW;
+    function onMove(ev) {
+      const maxW = Math.max(minW, window.innerWidth - 80);
+      // Panel is anchored right — dragging LEFT (negative dx) makes panel WIDER
+      const delta = startX - ev.clientX;
+      nextW = Math.max(minW, Math.min(maxW, Math.round(startW + delta)));
+      panel.style.width = nextW + 'px';
+    }
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      handle.classList.remove('dragging');
+      panel.classList.remove('resizing');
+      document.body.classList.remove('panel-resizing');
+      localStorage.setItem(PANEL_W_KEY, String(nextW));
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+  // Double-click to reset to default
+  handle.addEventListener('dblclick', () => {
+    panel.style.width = '620px';
+    localStorage.removeItem(PANEL_W_KEY);
+    toast('PANEL WIDTH RESET');
+  });
+}
+applySavedPanelWidth();
+setupPanelResize();
+
+render();
+setupScrollSync();
+</script>
+</body>
+</html>
